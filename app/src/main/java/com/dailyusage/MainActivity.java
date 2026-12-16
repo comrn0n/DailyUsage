@@ -59,6 +59,9 @@ public class MainActivity extends Activity {
         findViewById(R.id.grant_button).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openUsageAccessSettings(); }
         });
+        findViewById(R.id.weekly_btn).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, WeeklySummaryActivity.class)); }
+        });
         findViewById(R.id.customize_btn).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, CustomizeActivity.class)); }
         });

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="5" android:versionName="1.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="6" android:versionName="1.5">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
 
     <!-- Permissão especial: concedida pelo usuário em Configurações > Acesso ao uso -->
@@ -29,6 +29,7 @@
         </activity>
 
         <activity android:name=".CustomizeActivity" android:exported="false" />
+        <activity android:name=".WeeklySummaryActivity" android:exported="false" />
 
         <receiver android:name=".SmallWidget" android:exported="true" android:label="@string/widget_small_name">
             <intent-filter>

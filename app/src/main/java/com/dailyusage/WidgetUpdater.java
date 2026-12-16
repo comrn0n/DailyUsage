@@ -28,21 +28,23 @@ final class WidgetUpdater {
 
     /** Recalcula o dia atual e atualiza os widgets. Retorna null se não houver permissão. */
     static synchronized UsageCalculator.DayUsage updateAll(Context context) {
-        AppWidgetManager manager = AppWidgetManager.getInstance(context);
-        UsageCalculator.DayUsage day = null;
-        boolean computed = false;
-        WidgetPrefs prefs = WidgetPrefs.load(context);
+        if (!hasWidgets(context)) return null;
+        UsageCalculator.DayUsage day = UsageCalculator.hasPermission(context)
+                ? UsageCalculator.computeDay(context, 0, false)
+                : null;
+        applyDay(context, day);
+        return day;
+    }
 
+    /** Atualiza os widgets usando um resumo já calculado (economiza CPU/bateria). */
+    static synchronized void applyDay(Context context, UsageCalculator.DayUsage day) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        WidgetPrefs prefs = WidgetPrefs.load(context);
         for (int i = 0; i < PROVIDERS.length; i++) {
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, PROVIDERS[i]));
             if (ids == null || ids.length == 0) continue;
-            if (!computed) {
-                day = UsageCalculator.hasPermission(context) ? UsageCalculator.computeDay(context, 0, false) : null;
-                computed = true;
-            }
             manager.updateAppWidget(ids, build(context, LAYOUTS[i], day, prefs));
         }
-        return day;
     }
 
     private static RemoteViews build(Context context, int layout, UsageCalculator.DayUsage day, WidgetPrefs prefs) {

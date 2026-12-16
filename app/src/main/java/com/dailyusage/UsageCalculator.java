@@ -2,6 +2,7 @@ package com.dailyusage;
 
 import android.app.AppOpsManager;
 import android.app.usage.UsageEvents;
+import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
@@ -53,6 +54,26 @@ public final class UsageCalculator {
             this.packageName = packageName;
             this.timeMs = timeMs;
         }
+    }
+
+    public static final class WeeklyAppUsage {
+        public final String packageName;
+        public final long currentMs;
+        public final long previousMs;
+        public CharSequence label;
+        public Drawable icon;
+
+        WeeklyAppUsage(String packageName, long currentMs, long previousMs) {
+            this.packageName = packageName;
+            this.currentMs = currentMs;
+            this.previousMs = previousMs;
+        }
+    }
+
+    public static final class WeeklySummary {
+        public long currentTotalMs;
+        public long previousTotalMs;
+        public final List<WeeklyAppUsage> apps = new ArrayList<>();
     }
 
     public static final class DayUsage {
@@ -266,6 +287,53 @@ public final class UsageCalculator {
         } catch (PackageManager.NameNotFoundException e) {
             return pkg;
         }
+    }
+
+    /** Compara os últimos 7 dias (incluindo hoje) com os 7 dias anteriores. */
+    public static WeeklySummary computeWeekly(Context ctx) {
+        WeeklySummary summary = new WeeklySummary();
+        long now = System.currentTimeMillis();
+        long currentStart = startOfDay(-6);
+        long previousStart = startOfDay(-13);
+
+        UsageStatsManager usm = (UsageStatsManager) ctx.getSystemService(Context.USAGE_STATS_SERVICE);
+        Set<String> ignored = ignoredPackages(ctx);
+
+        Map<String, Long> currentMap = aggregateRange(usm, currentStart, now, ignored);
+        Map<String, Long> previousMap = aggregateRange(usm, previousStart, currentStart, ignored);
+
+        for (Long v : currentMap.values()) summary.currentTotalMs += v;
+        for (Long v : previousMap.values()) summary.previousTotalMs += v;
+
+        Set<String> allPkgs = new HashSet<>(currentMap.keySet());
+        PackageManager pm = ctx.getPackageManager();
+        for (String pkg : allPkgs) {
+            long cur = currentMap.containsKey(pkg) ? currentMap.get(pkg) : 0L;
+            long prev = previousMap.containsKey(pkg) ? previousMap.get(pkg) : 0L;
+            if (cur < MIN_VISIBLE_MS) continue;
+            WeeklyAppUsage app = new WeeklyAppUsage(pkg, cur, prev);
+            app.label = labelOf(pm, pkg);
+            try { app.icon = pm.getApplicationIcon(pkg); } catch (PackageManager.NameNotFoundException ignoredEx) { app.icon = null; }
+            summary.apps.add(app);
+        }
+        Collections.sort(summary.apps, new Comparator<WeeklyAppUsage>() {
+            @Override public int compare(WeeklyAppUsage a, WeeklyAppUsage b) { return Long.compare(b.currentMs, a.currentMs); }
+        });
+        return summary;
+    }
+
+    private static Map<String, Long> aggregateRange(UsageStatsManager usm, long start, long end, Set<String> ignored) {
+        Map<String, Long> out = new HashMap<>();
+        if (usm == null || end <= start) return out;
+        Map<String, UsageStats> stats = usm.queryAndAggregateUsageStats(start, end);
+        if (stats == null) return out;
+        for (Map.Entry<String, UsageStats> entry : stats.entrySet()) {
+            String pkg = entry.getKey();
+            if (ignored.contains(pkg) || entry.getValue() == null) continue;
+            long ms = entry.getValue().getTotalTimeInForeground();
+            if (ms >= MIN_VISIBLE_MS) out.put(pkg, ms);
+        }
+        return out;
     }
 
     public static String formatDuration(long ms) {

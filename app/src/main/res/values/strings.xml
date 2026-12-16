@@ -32,6 +32,16 @@
     <string name="text_size_label">Tamanho da letra</string>
     <string name="reset_defaults">Restaurar padrão</string>
     <string name="back">Voltar</string>
+    <string name="weekly_btn">Semana</string>
+    <string name="weekly_title">Resumo semanal</string>
+    <string name="weekly_period">Últimos 7 dias vs 7 dias anteriores</string>
+    <string name="weekly_this">Esta semana</string>
+    <string name="weekly_last">Semana passada</string>
+    <string name="weekly_avg">Média: %1$s/dia</string>
+    <string name="weekly_improved">Melhorou · %1$s a menos (%2$d%%)</string>
+    <string name="weekly_worsened">Piorou · %1$s a mais (%2$d%%)</string>
+    <string name="weekly_same">Igual à semana passada</string>
+    <string name="weekly_no_prev">Sem histórico da semana passada ainda</string>
     <string name="live_channel">Atualização em tempo real</string>
     <string name="live_channel_description">Mantém o widget de tempo de tela atualizado enquanto o aparelho está ativo</string>
     <string name="live_title">Daily Usage ativo</string>

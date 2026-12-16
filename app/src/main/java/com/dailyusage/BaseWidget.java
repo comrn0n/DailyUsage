@@ -15,7 +15,7 @@ import android.os.SystemClock;
 public abstract class BaseWidget extends AppWidgetProvider {
 
     static final String ACTION_REFRESH = "com.dailyusage.action.REFRESH";
-    private static final long FALLBACK_INTERVAL = 15 * 60 * 1000L;
+    private static final long FALLBACK_INTERVAL = 60 * 60 * 1000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
