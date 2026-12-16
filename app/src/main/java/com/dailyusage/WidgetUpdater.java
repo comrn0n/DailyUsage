@@ -73,7 +73,7 @@ final class WidgetUpdater {
         setText(v, R.id.w_outside, UsageCalculator.formatDuration(day.outsideAppsMs()), prefs);
 
         int share = day.screenOnMs > 0 ? (int) (day.totalMs * 1000 / day.screenOnMs) : 0;
-        v.setImageViewBitmap(R.id.w_bar, WidgetPrefs.createProgressBitmap(context, share, 1000));
+        v.setProgressBar(R.id.w_bar, 1000, share, false);
         return v;
     }
 

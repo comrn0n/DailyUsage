@@ -2,10 +2,6 @@ package com.dailyusage;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -94,25 +90,5 @@ final class WidgetPrefs {
             case FONT_MONO: return Typeface.MONOSPACE;
             default: return Typeface.create("sans-serif-medium", Typeface.NORMAL);
         }
-    }
-
-    static Bitmap createProgressBitmap(Context ctx, int progress, int max) {
-        int w = 240;
-        int h = 12;
-        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float r = h / 2f;
-
-        p.setColor(ctx.getColor(R.color.widget_track));
-        c.drawRoundRect(new RectF(0, 0, w, h), r, r, p);
-
-        float ratio = max > 0 ? Math.max(0f, Math.min(1f, (float) progress / max)) : 0f;
-        float fillW = w * ratio;
-        if (fillW > 2f) {
-            p.setColor(ctx.getColor(R.color.widget_accent));
-            c.drawRoundRect(new RectF(0, 0, Math.max(fillW, h), h), r, r, p);
-        }
-        return bmp;
     }
 }

@@ -10,6 +10,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -23,7 +24,8 @@ public class CustomizeActivity extends Activity {
     private LinearLayout fontGroup, scaleGroup;
 
     // Views do preview
-    private ImageView pBg, pDot, pIcUnlock, pPillUnlocks, pBar;
+    private ImageView pBg, pDot, pIcUnlock, pPillUnlocks;
+    private ProgressBar pBar;
     private TextView pTitle, pTotal, pUnlocks, pAppsLabel, pApps, pOutsideLabel, pOutside;
 
     private UsageCalculator.DayUsage sampleDay;
@@ -162,7 +164,7 @@ public class CustomizeActivity extends Activity {
         pOutside.setText(UsageCalculator.formatDuration(outsideMs));
 
         int share = totalMs > 0 ? (int) (appsMs * 1000 / totalMs) : 650;
-        pBar.setImageBitmap(WidgetPrefs.createProgressBitmap(this, share, 1000));
+        pBar.setProgress(share);
 
         TextView[] primaries = { pTotal, pUnlocks, pApps, pOutside };
         for (TextView tv : primaries) { tv.setTextColor(primary); tv.setTypeface(tf); }

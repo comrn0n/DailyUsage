@@ -71,8 +71,22 @@ public final class UsageCalculator {
     }
 
     public static final class WeeklySummary {
-        public long currentTotalMs;
-        public long previousTotalMs;
+        /** Offset de semanas (0 = semana atual Seg–Dom, -1 = semana passada Seg–Dom...). */
+        public int weekOffset;
+        /** Início (segunda 00:00) da semana selecionada. */
+        public long weekStartMs;
+        /** Quantidade de dias decorridos para comparação justa (1..7 na semana atual, 7 em semanas fechadas). */
+        public int comparedDays;
+        /** Uso em apps por dia da semana (0 = Seg .. 6 = Dom) na semana selecionada. */
+        public final long[] currentDaysMs = new long[7];
+        /** Uso em apps por dia da semana (0 = Seg .. 6 = Dom) na semana anterior. */
+        public final long[] previousDaysMs = new long[7];
+        /** Soma dos dias comparados (0..comparedDays-1) na semana selecionada. */
+        public long currentComparedMs;
+        /** Soma dos mesmos dias (0..comparedDays-1) na semana anterior. */
+        public long previousComparedMs;
+        /** Soma completa (Seg..Dom) da semana anterior. */
+        public long previousFullWeekMs;
         public final List<WeeklyAppUsage> apps = new ArrayList<>();
     }
 
@@ -289,31 +303,74 @@ public final class UsageCalculator {
         }
     }
 
-    /** Compara os últimos 7 dias (incluindo hoje) com os 7 dias anteriores. */
-    public static WeeklySummary computeWeekly(Context ctx) {
+    /** Índice do dia da semana começando na segunda-feira (0 = Seg .. 6 = Dom). */
+    public static int mondayDayIndex(long timeMs) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(timeMs);
+        return (c.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+    }
+
+    /**
+     * Compara a semana {@code weekOffset} (0 = esta semana Seg–Dom, -1 = semana passada Seg–Dom)
+     * com a semana imediatamente anterior, dia a dia e por aplicativo.
+     */
+    public static WeeklySummary computeWeekly(Context ctx, int weekOffset, boolean loadIcons) {
         WeeklySummary summary = new WeeklySummary();
+        summary.weekOffset = weekOffset;
+
         long now = System.currentTimeMillis();
-        long currentStart = startOfDay(-6);
-        long previousStart = startOfDay(-13);
+        int todayDow = mondayDayIndex(now); // 0 = Seg .. 6 = Dom
+        int mondayOffsetDays = -todayDow + (weekOffset * 7);
+        summary.weekStartMs = startOfDay(mondayOffsetDays);
+        summary.comparedDays = (weekOffset == 0) ? (todayDow + 1) : 7;
 
         UsageStatsManager usm = (UsageStatsManager) ctx.getSystemService(Context.USAGE_STATS_SERVICE);
         Set<String> ignored = ignoredPackages(ctx);
 
-        Map<String, Long> currentMap = aggregateRange(usm, currentStart, now, ignored);
-        Map<String, Long> previousMap = aggregateRange(usm, previousStart, currentStart, ignored);
+        // Pré-carrega buckets diários para cobrir dias mais antigos em que queryEvents já foi limpo.
+        long rangeStart = startOfDay(mondayOffsetDays - 7) - 86400_000L;
+        long rangeEnd = Math.min(now, startOfDay(mondayOffsetDays + 7)) + 86400_000L;
+        List<UsageStats> dailyBuckets = (usm != null && rangeEnd > rangeStart)
+                ? usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, rangeStart, rangeEnd)
+                : null;
 
-        for (Long v : currentMap.values()) summary.currentTotalMs += v;
-        for (Long v : previousMap.values()) summary.previousTotalMs += v;
+        Map<String, Long> currentApps = new HashMap<>();
+        Map<String, Long> previousApps = new HashMap<>();
 
-        Set<String> allPkgs = new HashSet<>(currentMap.keySet());
+        // Semana anterior (7 dias completos: Seg..Dom)
+        for (int i = 0; i < 7; i++) {
+            int dayOff = mondayOffsetDays - 7 + i;
+            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets);
+            long daySum = sumValues(dayMap);
+            summary.previousDaysMs[i] = daySum;
+            summary.previousFullWeekMs += daySum;
+            if (i < summary.comparedDays) {
+                summary.previousComparedMs += daySum;
+                mergeInto(previousApps, dayMap);
+            }
+        }
+
+        // Semana selecionada (Seg..Hoje se weekOffset == 0, ou Seg..Dom se semana fechada)
+        for (int i = 0; i < summary.comparedDays; i++) {
+            int dayOff = mondayOffsetDays + i;
+            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets);
+            long daySum = sumValues(dayMap);
+            summary.currentDaysMs[i] = daySum;
+            summary.currentComparedMs += daySum;
+            mergeInto(currentApps, dayMap);
+        }
+
         PackageManager pm = ctx.getPackageManager();
-        for (String pkg : allPkgs) {
-            long cur = currentMap.containsKey(pkg) ? currentMap.get(pkg) : 0L;
-            long prev = previousMap.containsKey(pkg) ? previousMap.get(pkg) : 0L;
+        for (Map.Entry<String, Long> entry : currentApps.entrySet()) {
+            String pkg = entry.getKey();
+            long cur = entry.getValue();
             if (cur < MIN_VISIBLE_MS) continue;
+            long prev = previousApps.containsKey(pkg) ? previousApps.get(pkg) : 0L;
             WeeklyAppUsage app = new WeeklyAppUsage(pkg, cur, prev);
             app.label = labelOf(pm, pkg);
-            try { app.icon = pm.getApplicationIcon(pkg); } catch (PackageManager.NameNotFoundException ignoredEx) { app.icon = null; }
+            if (loadIcons) {
+                try { app.icon = pm.getApplicationIcon(pkg); } catch (PackageManager.NameNotFoundException ignoredEx) { app.icon = null; }
+            }
             summary.apps.add(app);
         }
         Collections.sort(summary.apps, new Comparator<WeeklyAppUsage>() {
@@ -322,18 +379,45 @@ public final class UsageCalculator {
         return summary;
     }
 
-    private static Map<String, Long> aggregateRange(UsageStatsManager usm, long start, long end, Set<String> ignored) {
+    private static Map<String, Long> computeDayAppTotals(Context ctx, int offsetDays, Set<String> ignored, List<UsageStats> dailyBuckets) {
+        long dayStart = startOfDay(offsetDays);
+        long dayEnd = startOfDay(offsetDays + 1);
         Map<String, Long> out = new HashMap<>();
-        if (usm == null || end <= start) return out;
-        Map<String, UsageStats> stats = usm.queryAndAggregateUsageStats(start, end);
-        if (stats == null) return out;
-        for (Map.Entry<String, UsageStats> entry : stats.entrySet()) {
-            String pkg = entry.getKey();
-            if (ignored.contains(pkg) || entry.getValue() == null) continue;
-            long ms = entry.getValue().getTotalTimeInForeground();
-            if (ms >= MIN_VISIBLE_MS) out.put(pkg, ms);
+        if (dayStart >= System.currentTimeMillis()) return out;
+
+        // Tenta primeiro pelos eventos detalhados (exatos na meia-noite local).
+        DayUsage precise = compute(ctx, dayStart, dayEnd, false);
+        if (!precise.apps.isEmpty()) {
+            for (AppUsage a : precise.apps) out.put(a.packageName, a.timeMs);
+            return out;
+        }
+
+        // Fallback para dias > 7 dias atrás usando os buckets diários do Android.
+        if (dailyBuckets != null) {
+            for (UsageStats s : dailyBuckets) {
+                if (s == null) continue;
+                String pkg = s.getPackageName();
+                long fg = s.getTotalTimeInForeground();
+                if (fg < MIN_VISIBLE_MS || ignored.contains(pkg)) continue;
+                long first = s.getFirstTimeStamp();
+                long last = s.getLastTimeStamp();
+                long mid = (first > 0 && last >= first) ? ((first + last) / 2) : last;
+                if (mid >= dayStart && mid < dayEnd) {
+                    add(out, pkg, fg);
+                }
+            }
         }
         return out;
+    }
+
+    private static long sumValues(Map<String, Long> map) {
+        long sum = 0;
+        for (Long v : map.values()) sum += v;
+        return sum;
+    }
+
+    private static void mergeInto(Map<String, Long> target, Map<String, Long> src) {
+        for (Map.Entry<String, Long> e : src.entrySet()) add(target, e.getKey(), e.getValue());
     }
 
     public static String formatDuration(long ms) {

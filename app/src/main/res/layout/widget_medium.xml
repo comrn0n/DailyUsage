@@ -17,7 +17,10 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:padding="9dp">
+        android:paddingStart="8dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -36,8 +39,9 @@
                 android:id="@+id/w_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
+                android:includeFontPadding="false"
                 android:letterSpacing="0.08"
                 android:maxLines="1"
                 android:text="@string/widget_title"
@@ -78,8 +82,9 @@
                         android:id="@+id/w_unlocks"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
+                        android:layout_marginStart="3dp"
                         android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="0"
                         android:textColor="#FFFFFF"
@@ -94,6 +99,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:text="--"
             android:textColor="#FFFFFF"
@@ -103,8 +109,9 @@
             android:id="@+id/w_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
+            android:includeFontPadding="false"
             android:maxLines="2"
             android:textColor="#C8CEEA"
             android:textSize="12sp"
@@ -114,20 +121,21 @@
             android:id="@+id/w_stats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
+            android:layout_marginTop="4dp"
             android:orientation="vertical">
 
-            <ImageView
+            <ProgressBar
                 android:id="@+id/w_bar"
+                style="@android:style/Widget.ProgressBar.Horizontal"
                 android:layout_width="match_parent"
-                android:layout_height="5dp"
-                android:importantForAccessibility="no"
-                android:scaleType="fitXY" />
+                android:layout_height="6dp"
+                android:max="1000"
+                android:progressDrawable="@drawable/widget_bar" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="4dp"
                 android:orientation="horizontal">
 
                 <LinearLayout
@@ -140,6 +148,7 @@
                         android:id="@+id/w_apps_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="@string/widget_in_apps"
                         android:textColor="#8E96BC"
@@ -150,6 +159,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="0min"
                         android:textColor="#E8ECFF"
@@ -167,6 +177,7 @@
                         android:id="@+id/w_outside_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="@string/widget_outside_apps"
                         android:textColor="#8E96BC"
@@ -177,6 +188,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="0min"
                         android:textColor="#E8ECFF"

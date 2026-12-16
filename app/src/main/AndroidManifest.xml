@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="6" android:versionName="1.5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="7" android:versionName="1.6">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
 
     <!-- Permissão especial: concedida pelo usuário em Configurações > Acesso ao uso -->
@@ -29,7 +29,6 @@
         </activity>
 
         <activity android:name=".CustomizeActivity" android:exported="false" />
-        <activity android:name=".WeeklySummaryActivity" android:exported="false" />
 
         <receiver android:name=".SmallWidget" android:exported="true" android:label="@string/widget_small_name">
             <intent-filter>
@@ -56,8 +55,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <receiver android:name=".WeeklyReportReceiver" android:exported="false" />
 
         <service android:name=".LiveUpdateService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Atualização em tempo real do widget de tempo de tela enquanto o aparelho está ativo." />

@@ -2,7 +2,11 @@ package com.dailyusage;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.LayoutInflater;
@@ -11,6 +15,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -22,21 +27,43 @@ import java.util.List;
 
 public class MainActivity extends Activity {
 
-    /** O Android guarda os eventos detalhados por cerca de uma semana. */
     private static final int MAX_DAYS_BACK = 6;
+    private static final int MAX_WEEKS_BACK = 2;
+    private static final int REQ_NOTIF_PERMISSION = 100;
 
+    private boolean isWeeklyTab = false;
     private int dayOffset = 0;
-    private int requestId = 0;
+    private int weekOffset = 0;
+    private int dailyRequestId = 0;
+    private int weeklyRequestId = 0;
 
+    private TextView tabDaily, tabWeekly;
+    private View permissionCard, dailyContainer, weeklyContainer;
+
+    // Aba Diário
     private TextView dateText, totalText, countText, emptyText;
-    private View prevButton, nextButton, permissionCard, summaryCard;
+    private View prevButton, nextButton, summaryCard;
     private ListView list;
     private final AppAdapter adapter = new AppAdapter();
+
+    // Aba Semanal
+    private TextView weekTitleText, weeklyPeriodSub, weeklyStatus;
+    private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyPrevTotal, weeklyPrevAvg, weeklyEmpty;
+    private View prevWeekBtn, nextWeekBtn;
+    private WeeklyBarChartView barChart;
+    private WeeklyTrendChartView trendChart;
+    private LinearLayout weeklyAppsContainer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+
+        tabDaily = findViewById(R.id.tab_daily);
+        tabWeekly = findViewById(R.id.tab_weekly);
+        permissionCard = findViewById(R.id.permission_card);
+        dailyContainer = findViewById(R.id.daily_container);
+        weeklyContainer = findViewById(R.id.weekly_container);
 
         dateText = findViewById(R.id.date_text);
         totalText = findViewById(R.id.total_text);
@@ -44,23 +71,49 @@ public class MainActivity extends Activity {
         emptyText = findViewById(R.id.empty_text);
         prevButton = findViewById(R.id.prev_day);
         nextButton = findViewById(R.id.next_day);
-        permissionCard = findViewById(R.id.permission_card);
         summaryCard = findViewById(R.id.summary_card);
         list = findViewById(R.id.app_list);
         list.setAdapter(adapter);
         list.setEmptyView(emptyText);
 
+        weekTitleText = findViewById(R.id.week_title_text);
+        weeklyPeriodSub = findViewById(R.id.weekly_period_sub);
+        weeklyStatus = findViewById(R.id.weekly_status);
+        weeklyCurLabel = findViewById(R.id.weekly_cur_label);
+        weeklyCurTotal = findViewById(R.id.weekly_cur_total);
+        weeklyCurAvg = findViewById(R.id.weekly_cur_avg);
+        weeklyPrevTotal = findViewById(R.id.weekly_prev_total);
+        weeklyPrevAvg = findViewById(R.id.weekly_prev_avg);
+        weeklyEmpty = findViewById(R.id.weekly_empty);
+        prevWeekBtn = findViewById(R.id.prev_week);
+        nextWeekBtn = findViewById(R.id.next_week);
+        barChart = findViewById(R.id.chart_daily_bars);
+        trendChart = findViewById(R.id.chart_weekly_trend);
+        weeklyAppsContainer = findViewById(R.id.weekly_apps_container);
+
+        tabDaily.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { switchTab(false); }
+        });
+        tabWeekly.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { switchTab(true); }
+        });
+
         prevButton.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (dayOffset > -MAX_DAYS_BACK) { dayOffset--; load(); } }
+            @Override public void onClick(View v) { if (dayOffset > -MAX_DAYS_BACK) { dayOffset--; loadDaily(); } }
         });
         nextButton.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { if (dayOffset < 0) { dayOffset++; load(); } }
+            @Override public void onClick(View v) { if (dayOffset < 0) { dayOffset++; loadDaily(); } }
         });
+
+        prevWeekBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (weekOffset > -MAX_WEEKS_BACK) { weekOffset--; loadWeekly(); } }
+        });
+        nextWeekBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (weekOffset < 0) { weekOffset++; loadWeekly(); } }
+        });
+
         findViewById(R.id.grant_button).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openUsageAccessSettings(); }
-        });
-        findViewById(R.id.weekly_btn).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, WeeklySummaryActivity.class)); }
         });
         findViewById(R.id.customize_btn).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, CustomizeActivity.class)); }
@@ -68,22 +121,87 @@ public class MainActivity extends Activity {
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 UsageCalculator.AppUsage app = adapter.getItem(position);
-                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + app.packageName));
-                try { startActivity(i); } catch (Exception ignored) { }
+                openAppDetails(app.packageName);
             }
         });
+
+        WeeklyReportReceiver.scheduleNext(this);
+        applyIncomingIntent(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        dayOffset = 0; // aberto pelo widget: mostrar hoje
+        setIntent(intent);
+        applyIncomingIntent(intent);
+    }
+
+    private void applyIncomingIntent(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(WeeklyReportReceiver.EXTRA_OPEN_WEEKLY, false)) {
+            weekOffset = intent.getIntExtra(WeeklyReportReceiver.EXTRA_WEEK_OFFSET, -1);
+            isWeeklyTab = true;
+        } else {
+            dayOffset = 0;
+        }
+        updateTabUi();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        load();
+        boolean granted = UsageCalculator.hasPermission(this);
+        if (granted) {
+            maybeRequestNotificationPermission();
+            WeeklyReportReceiver.scheduleNext(this);
+        }
+        refreshActiveTab();
+    }
+
+    private void maybeRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return;
+        SharedPreferences p = getSharedPreferences("weekly_report", MODE_PRIVATE);
+        if (p.getBoolean("asked_notif", false)) return;
+        p.edit().putBoolean("asked_notif", true).apply();
+        requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, REQ_NOTIF_PERMISSION);
+    }
+
+    private void switchTab(boolean weekly) {
+        if (isWeeklyTab == weekly) return;
+        isWeeklyTab = weekly;
+        updateTabUi();
+        refreshActiveTab();
+    }
+
+    private void updateTabUi() {
+        if (isWeeklyTab) {
+            tabWeekly.setBackgroundResource(R.drawable.tab_selected_bg);
+            tabWeekly.setTextColor(Color.WHITE);
+            tabDaily.setBackground(null);
+            tabDaily.setTextColor(getColor(R.color.text_secondary));
+        } else {
+            tabDaily.setBackgroundResource(R.drawable.tab_selected_bg);
+            tabDaily.setTextColor(Color.WHITE);
+            tabWeekly.setBackground(null);
+            tabWeekly.setTextColor(getColor(R.color.text_secondary));
+        }
+    }
+
+    private void refreshActiveTab() {
+        boolean granted = UsageCalculator.hasPermission(this);
+        permissionCard.setVisibility(granted ? View.GONE : View.VISIBLE);
+        if (!granted) {
+            dailyContainer.setVisibility(View.GONE);
+            weeklyContainer.setVisibility(View.GONE);
+            return;
+        }
+        dailyContainer.setVisibility(isWeeklyTab ? View.GONE : View.VISIBLE);
+        weeklyContainer.setVisibility(isWeeklyTab ? View.VISIBLE : View.GONE);
+        if (isWeeklyTab) {
+            loadWeekly();
+        } else {
+            loadDaily();
+        }
     }
 
     private void openUsageAccessSettings() {
@@ -96,19 +214,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void load() {
-        updateHeader();
-        boolean granted = UsageCalculator.hasPermission(this);
-        permissionCard.setVisibility(granted ? View.GONE : View.VISIBLE);
-        summaryCard.setVisibility(granted ? View.VISIBLE : View.GONE);
-        list.setVisibility(granted ? View.VISIBLE : View.GONE);
-        if (!granted) {
-            adapter.setData(new ArrayList<UsageCalculator.AppUsage>(), 0);
-            emptyText.setVisibility(View.GONE);
-            return;
-        }
+    private void openAppDetails(String pkg) {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+        try { startActivity(i); } catch (Exception ignored) { }
+    }
 
-        final int myRequest = ++requestId;
+    private void loadDaily() {
+        updateDailyHeader();
+        final int myRequest = ++dailyRequestId;
         final int offset = dayOffset;
         totalText.setText("…");
         countText.setText("");
@@ -122,7 +235,7 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        if (myRequest != requestId || isFinishing()) return;
+                        if (myRequest != dailyRequestId || isFinishing()) return;
                         totalText.setText(UsageCalculator.formatDuration(day.screenOnMs));
                         String appsUsed = getResources().getQuantityString(R.plurals.apps_used, day.apps.size(), day.apps.size());
                         String unlocks = getResources().getQuantityString(R.plurals.unlocks, day.unlocks, day.unlocks);
@@ -136,7 +249,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void updateHeader() {
+    private void updateDailyHeader() {
         if (dayOffset == 0) {
             dateText.setText(R.string.today);
         } else if (dayOffset == -1) {
@@ -149,6 +262,131 @@ public class MainActivity extends Activity {
         nextButton.setAlpha(dayOffset < 0 ? 1f : 0.3f);
         prevButton.setEnabled(dayOffset > -MAX_DAYS_BACK);
         prevButton.setAlpha(dayOffset > -MAX_DAYS_BACK ? 1f : 0.3f);
+    }
+
+    private void loadWeekly() {
+        updateWeeklyHeader();
+        final int myRequest = ++weeklyRequestId;
+        final int wOff = weekOffset;
+        weeklyStatus.setText(R.string.loading);
+        weeklyStatus.setTextColor(Color.WHITE);
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final UsageCalculator.WeeklySummary data = UsageCalculator.computeWeekly(getApplicationContext(), wOff, true);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (myRequest != weeklyRequestId || isFinishing()) return;
+                        renderWeekly(data);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void updateWeeklyHeader() {
+        if (weekOffset == 0) {
+            weekTitleText.setText(R.string.weekly_this);
+            weeklyCurLabel.setText(R.string.weekly_this);
+        } else if (weekOffset == -1) {
+            weekTitleText.setText(R.string.weekly_last);
+            weeklyCurLabel.setText(R.string.weekly_last);
+        } else {
+            int todayDow = UsageCalculator.mondayDayIndex(System.currentTimeMillis());
+            Date start = new Date(UsageCalculator.startOfDay(-todayDow + weekOffset * 7));
+            String formatted = DateFormat.getDateInstance(DateFormat.SHORT).format(start);
+            weekTitleText.setText(formatted);
+            weeklyCurLabel.setText(formatted);
+        }
+        nextWeekBtn.setEnabled(weekOffset < 0);
+        nextWeekBtn.setAlpha(weekOffset < 0 ? 1f : 0.3f);
+        prevWeekBtn.setEnabled(weekOffset > -MAX_WEEKS_BACK);
+        prevWeekBtn.setAlpha(weekOffset > -MAX_WEEKS_BACK ? 1f : 0.3f);
+    }
+
+    private void renderWeekly(UsageCalculator.WeeklySummary data) {
+        int days = Math.max(1, data.comparedDays);
+        if (data.weekOffset == 0 && days < 7) {
+            weeklyPeriodSub.setText(getString(R.string.weekly_period_partial, days));
+        } else {
+            weeklyPeriodSub.setText(R.string.weekly_period_full);
+        }
+
+        weeklyCurTotal.setText(UsageCalculator.formatDuration(data.currentComparedMs));
+        weeklyCurAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(data.currentComparedMs / days)));
+        weeklyPrevTotal.setText(UsageCalculator.formatDuration(data.previousComparedMs));
+        weeklyPrevAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(data.previousComparedMs / days)));
+
+        long diff = data.currentComparedMs - data.previousComparedMs;
+        if (data.previousComparedMs <= 0) {
+            weeklyStatus.setText(R.string.weekly_no_prev);
+            weeklyStatus.setTextColor(Color.WHITE);
+        } else if (diff < -60_000L) {
+            int pct = Math.max(1, (int) Math.round(-diff * 100.0 / data.previousComparedMs));
+            weeklyStatus.setText(getString(R.string.weekly_improved, UsageCalculator.formatDuration(-diff), pct));
+            weeklyStatus.setTextColor(0xFF86EFAC);
+        } else if (diff > 60_000L) {
+            int pct = Math.max(1, (int) Math.round(diff * 100.0 / data.previousComparedMs));
+            weeklyStatus.setText(getString(R.string.weekly_worsened, UsageCalculator.formatDuration(diff), pct));
+            weeklyStatus.setTextColor(0xFFFCA5A5);
+        } else {
+            weeklyStatus.setText(R.string.weekly_same);
+            weeklyStatus.setTextColor(Color.WHITE);
+        }
+
+        barChart.setData(data.currentDaysMs, data.previousDaysMs, days);
+        trendChart.setData(data.currentDaysMs, data.previousDaysMs, days);
+
+        weeklyAppsContainer.removeAllViews();
+        if (data.apps.isEmpty()) {
+            weeklyEmpty.setVisibility(View.VISIBLE);
+            return;
+        }
+        weeklyEmpty.setVisibility(View.GONE);
+
+        long maxAppMs = 0;
+        for (UsageCalculator.WeeklyAppUsage a : data.apps) {
+            maxAppMs = Math.max(maxAppMs, Math.max(a.currentMs, a.previousMs));
+        }
+
+        LayoutInflater inflater = LayoutInflater.from(this);
+        int limit = Math.min(data.apps.size(), 25);
+        for (int i = 0; i < limit; i++) {
+            final UsageCalculator.WeeklyAppUsage app = data.apps.get(i);
+            View row = inflater.inflate(R.layout.item_weekly_app, weeklyAppsContainer, false);
+            ImageView icon = row.findViewById(R.id.app_icon);
+            TextView name = row.findViewById(R.id.app_name);
+            TextView time = row.findViewById(R.id.app_time);
+            TextView delta = row.findViewById(R.id.app_delta);
+            ProgressBar barCur = row.findViewById(R.id.app_bar_cur);
+            ProgressBar barPrev = row.findViewById(R.id.app_bar_prev);
+
+            name.setText(app.label);
+            time.setText(UsageCalculator.formatDuration(app.currentMs));
+            if (app.icon != null) icon.setImageDrawable(app.icon);
+            else icon.setImageResource(android.R.drawable.sym_def_app_icon);
+
+            long appDiff = app.currentMs - app.previousMs;
+            if (app.previousMs > 0 && Math.abs(appDiff) >= 60_000L) {
+                delta.setVisibility(View.VISIBLE);
+                if (appDiff < 0) {
+                    delta.setText("-" + UsageCalculator.formatDuration(-appDiff));
+                    delta.setTextColor(0xFF16A34A);
+                } else {
+                    delta.setText("+" + UsageCalculator.formatDuration(appDiff));
+                    delta.setTextColor(0xFFDC2626);
+                }
+            } else {
+                delta.setVisibility(View.GONE);
+            }
+
+            barCur.setProgress(maxAppMs > 0 ? (int) (app.currentMs * 1000 / maxAppMs) : 0);
+            barPrev.setProgress(maxAppMs > 0 ? (int) (app.previousMs * 1000 / maxAppMs) : 0);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openAppDetails(app.packageName); }
+            });
+            weeklyAppsContainer.addView(row);
+        }
     }
 
     private final class AppAdapter extends BaseAdapter {
