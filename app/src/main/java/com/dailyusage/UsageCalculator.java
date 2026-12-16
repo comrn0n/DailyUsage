@@ -39,6 +39,7 @@ public final class UsageCalculator {
     private static final int KEYGUARD_SHOWN = 17;
     private static final int KEYGUARD_HIDDEN = 18;
     private static final int ACTIVITY_STOPPED = 23;
+    private static final int ACTIVITY_DESTROYED = 24;
     private static final int DEVICE_SHUTDOWN = 26;
     private static final int DEVICE_STARTUP = 27;
 
@@ -145,8 +146,9 @@ public final class UsageCalculator {
         if (events == null) return result;
 
         Map<String, Long> totals = new HashMap<>();
-        Map<String, Set<String>> resumed = new HashMap<>(); // pacote -> atividades em primeiro plano
-        Map<String, Long> sessionStart = new HashMap<>();   // pacote -> início da sessão atual
+        String activePkg = null;
+        String activeClass = null;
+        long activeStart = 0;
         Set<String> seen = new HashSet<>();
         boolean screenOffSeen = false;
 
@@ -169,35 +171,57 @@ public final class UsageCalculator {
             if (firstSessionEvent < 0) firstSessionEvent = t;
 
             if (type == DEVICE_STARTUP) {
-                // O aparelho/container iniciou aqui: qualquer sessão anterior aberta foi encerrada no último evento.
-                closeAll(totals, resumed, sessionStart, lastEventTime);
+                // O aparelho/container iniciou aqui: fecha sessão anterior no último evento e marca tela ativa a partir do boot.
+                if (activePkg != null) {
+                    add(totals, activePkg, lastEventTime - activeStart);
+                    activePkg = null;
+                    activeClass = null;
+                }
                 if (screenOn != null && screenOn) {
                     screenOnMs += Math.max(0, lastEventTime - screenOnStart);
                 }
-                screenOn = null;
-                firstSessionEvent = -1;
+                screenOn = Boolean.TRUE;
+                screenOnStart = t;
+                if (screenOnCount == 0) screenOnCount = 1;
+                firstSessionEvent = t;
                 screenOffSeen = true;
                 lastEventTime = t;
                 continue;
             }
 
             if (type == ACTIVITY_RESUMED) {
-                Set<String> set = resumed.get(pkg);
-                if (set == null) { set = new HashSet<>(); resumed.put(pkg, set); }
-                if (set.isEmpty()) sessionStart.put(pkg, t);
-                set.add(String.valueOf(e.getClassName()));
-                seen.add(pkg);
-            } else if (type == ACTIVITY_PAUSED || type == ACTIVITY_STOPPED) {
-                Set<String> set = resumed.get(pkg);
+                if (screenOn == null) {
+                    screenOn = Boolean.TRUE;
+                    screenOnStart = !screenOffSeen ? firstSessionEvent : t;
+                }
                 String cls = String.valueOf(e.getClassName());
-                if (set != null && set.remove(cls)) {
-                    if (set.isEmpty()) {
-                        Long s = sessionStart.remove(pkg);
-                        if (s != null) add(totals, pkg, t - s);
-                    }
-                } else if (type == ACTIVITY_PAUSED && !seen.contains(pkg) && !screenOffSeen) {
+                if (activePkg != null && !activePkg.equals(pkg)) {
+                    // Outro pacote (inclusive o Launcher da tela inicial) assumiu o primeiro plano: fecha o app anterior.
+                    add(totals, activePkg, t - activeStart);
+                    activePkg = pkg;
+                    activeClass = cls;
+                    activeStart = t;
+                } else if (activePkg == null) {
+                    activePkg = pkg;
+                    activeClass = cls;
+                    activeStart = t;
+                } else {
+                    activeClass = cls;
+                }
+                seen.add(pkg);
+            } else if (type == ACTIVITY_PAUSED || type == ACTIVITY_STOPPED || type == ACTIVITY_DESTROYED) {
+                String cls = String.valueOf(e.getClassName());
+                if (activePkg != null && activePkg.equals(pkg) && cls.equals(activeClass)) {
+                    add(totals, activePkg, t - activeStart);
+                    activePkg = null;
+                    activeClass = null;
+                } else if (type == ACTIVITY_PAUSED && !seen.contains(pkg) && !screenOffSeen && activePkg == null) {
                     // App já estava aberto antes da meia-noite: conta desde o início do dia.
                     add(totals, pkg, t - dayStart);
+                    if (screenOn == null) {
+                        screenOn = Boolean.TRUE;
+                        screenOnStart = dayStart;
+                    }
                 }
                 seen.add(pkg);
             } else if (type == SCREEN_INTERACTIVE) {
@@ -207,19 +231,31 @@ public final class UsageCalculator {
                     screenOnCount++;
                 }
             } else if (type == SCREEN_NON_INTERACTIVE || type == DEVICE_SHUTDOWN) {
-                closeAll(totals, resumed, sessionStart, t);
+                if (activePkg != null) {
+                    add(totals, activePkg, t - activeStart);
+                    activePkg = null;
+                    activeClass = null;
+                }
                 screenOffSeen = true;
                 if (screenOn == null) {
-                    // Não assume tela ligada desde 00:00 sem evidência; usa o primeiro evento da sessão.
                     if (firstSessionEvent >= 0) screenOnMs += Math.max(0, t - firstSessionEvent);
                 } else if (screenOn) {
-                    screenOnMs += t - screenOnStart;
+                    screenOnMs += Math.max(0, t - screenOnStart);
                 }
                 screenOn = Boolean.FALSE;
             } else if (type == KEYGUARD_SHOWN) {
+                if (activePkg != null) {
+                    add(totals, activePkg, t - activeStart);
+                    activePkg = null;
+                    activeClass = null;
+                }
                 keyguardShown++;
             } else if (type == KEYGUARD_HIDDEN) {
                 keyguardHidden++;
+                if (screenOn == null) {
+                    screenOn = Boolean.TRUE;
+                    screenOnStart = t;
+                }
             }
             lastEventTime = t;
         }
@@ -233,17 +269,19 @@ public final class UsageCalculator {
             // fecha no último evento real em vez de somar até a meia-noite.
             boolean stale = isToday ? !interactiveNow : (end - lastEventTime > 10 * 60_000L);
             long closeAt = stale ? lastEventTime : end;
-            closeAll(totals, resumed, sessionStart, closeAt);
+            if (activePkg != null) {
+                add(totals, activePkg, closeAt - activeStart);
+                activePkg = null;
+            }
             screenOnMs += Math.max(0, closeAt - screenOnStart);
         } else {
             long closeAt = isToday && interactiveNow ? end : lastEventTime;
-            closeAll(totals, resumed, sessionStart, closeAt);
-            if (screenOn == null) {
-                if (Build.VERSION.SDK_INT >= 28 && interactiveNow && firstSessionEvent >= 0) {
-                    screenOnMs = end - firstSessionEvent;
-                } else {
-                    screenOnMs = -1; // calculado abaixo a partir do tempo em apps
-                }
+            if (activePkg != null) {
+                add(totals, activePkg, closeAt - activeStart);
+                activePkg = null;
+            }
+            if (screenOn == null && interactiveNow && firstSessionEvent >= 0) {
+                screenOnMs += Math.max(0, end - firstSessionEvent);
             }
         }
         // Sem tela de bloqueio configurada não há eventos de keyguard: conta cada vez que a tela ligou.
@@ -276,19 +314,17 @@ public final class UsageCalculator {
         totals.put(pkg, (cur == null ? 0 : cur) + ms);
     }
 
-    private static void closeAll(Map<String, Long> totals, Map<String, Set<String>> resumed, Map<String, Long> sessionStart, long t) {
-        for (Map.Entry<String, Long> s : sessionStart.entrySet()) add(totals, s.getKey(), t - s.getValue());
-        sessionStart.clear();
-        resumed.clear();
-    }
-
     /** Telas iniciais (launchers) e a interface do sistema não contam como uso de app. */
     private static Set<String> ignoredPackages(Context ctx) {
         Set<String> out = new HashSet<>();
         out.add("com.android.systemui");
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        List<ResolveInfo> list = ctx.getPackageManager().queryIntentActivities(home, 0);
+        List<ResolveInfo> list = ctx.getPackageManager().queryIntentActivities(home, PackageManager.MATCH_ALL);
         for (ResolveInfo ri : list) {
+            if (ri.activityInfo != null) out.add(ri.activityInfo.packageName);
+        }
+        List<ResolveInfo> defList = ctx.getPackageManager().queryIntentActivities(home, 0);
+        for (ResolveInfo ri : defList) {
             if (ri.activityInfo != null) out.add(ri.activityInfo.packageName);
         }
         return out;

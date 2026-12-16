@@ -15,34 +15,26 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.PowerManager;
-import android.os.SystemClock;
 
 /**
  * Mantém os widgets em tempo real com consumo mínimo de bateria:
- * - Com a tela desligada fica completamente ocioso.
- * - Consulta o UsageStatsManager só em eventos de tela (ligar/desligar/desbloquear) ou a cada 5 min.
- * - Nos minutos intermediários com a tela ligada, apenas avança o contador em memória.
+ * - Com a tela desligada fica completamente ocioso (zero acordadas de CPU).
+ * - Com a tela ligada, recalcula de forma leve na virada de cada minuto e em eventos de tela.
  */
 public class LiveUpdateService extends Service {
 
     private static final String CHANNEL_ID = "live_updates";
     private static final int NOTIFICATION_ID = 1;
-    private static final long FULL_SYNC_INTERVAL_MS = 5 * 60 * 1000L;
 
     private HandlerThread thread;
     private Handler handler;
 
-    private UsageCalculator.DayUsage cachedDay;
-    private long lastSyncElapsed = 0;
-    private long lastTickElapsed = 0;
-    private int lastDayOfYear = -1;
-
     private final Runnable tick = new Runnable() {
-        @Override public void run() { refresh(false); }
+        @Override public void run() { refresh(); }
     };
 
     private final BroadcastReceiver screenReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) { refreshNow(true); }
+        @Override public void onReceive(Context context, Intent intent) { refreshNow(); }
     };
 
     public static void start(Context context) {
@@ -85,7 +77,7 @@ public class LiveUpdateService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (handler != null) refreshNow(true);
+        if (handler != null) refreshNow();
         return START_STICKY;
     }
 
@@ -102,46 +94,27 @@ public class LiveUpdateService extends Service {
     @Override
     public IBinder onBind(Intent intent) { return null; }
 
-    private void refreshNow(final boolean forceSync) {
+    private void refreshNow() {
         handler.removeCallbacks(tick);
-        handler.post(new Runnable() {
-            @Override public void run() { refresh(forceSync); }
-        });
+        handler.post(tick);
     }
 
-    private void refresh(boolean forceSync) {
+    private void refresh() {
         handler.removeCallbacks(tick);
         if (!WidgetUpdater.hasWidgets(this)) {
             stopSelf();
             return;
         }
 
-        long elapsed = SystemClock.elapsedRealtime();
-        int today = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR);
-        if (today != lastDayOfYear) {
-            forceSync = true;
-            lastDayOfYear = today;
-        }
+        UsageCalculator.DayUsage day = WidgetUpdater.updateAll(this);
 
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         boolean interactive = power != null && power.isInteractive();
-
-        if (forceSync || cachedDay == null || (elapsed - lastSyncElapsed >= FULL_SYNC_INTERVAL_MS)) {
-            cachedDay = WidgetUpdater.updateAll(this);
-            lastSyncElapsed = elapsed;
-            lastTickElapsed = elapsed;
-        } else if (interactive && cachedDay != null) {
-            long delta = Math.max(0, elapsed - lastTickElapsed);
-            cachedDay.screenOnMs += delta;
-            cachedDay.totalMs += delta; // aproximação leve até a próxima sincronização completa
-            lastTickElapsed = elapsed;
-            WidgetUpdater.applyDay(this, cachedDay);
-        }
-
         long now = System.currentTimeMillis();
         long untilMidnight = Math.max(1000, UsageCalculator.startOfDay(1) - now + 1000);
+
         if (interactive) {
-            long delay = cachedDay != null ? (60000 - (cachedDay.screenOnMs % 60000) + 250) : 60000;
+            long delay = day != null ? (60000 - (day.screenOnMs % 60000) + 250) : 60000;
             delay = Math.max(5000, Math.min(61000, delay));
             handler.postDelayed(tick, Math.min(delay, untilMidnight));
         } else {
