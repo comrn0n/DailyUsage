@@ -71,6 +71,7 @@ public class LiveUpdateService extends Service {
         filter.addAction(Intent.ACTION_TIME_CHANGED);
         filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         filter.addAction(Intent.ACTION_DATE_CHANGED);
+        filter.addAction(Intent.ACTION_CONFIGURATION_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(screenReceiver, filter, null, handler, Context.RECEIVER_NOT_EXPORTED);
         } else {

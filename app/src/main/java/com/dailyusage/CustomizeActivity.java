@@ -20,7 +20,7 @@ public class CustomizeActivity extends Activity {
 
     private TextView opacityValue;
     private SeekBar opacitySeek;
-    private LinearLayout bgPalette, textPalette, accentPalette, fontGroup, scaleGroup;
+    private LinearLayout fontGroup, scaleGroup;
 
     // Views do preview
     private ImageView pBg, pDot, pIcUnlock, pPillUnlocks, pBar;
@@ -39,9 +39,6 @@ public class CustomizeActivity extends Activity {
 
         opacityValue = findViewById(R.id.opacity_value);
         opacitySeek = findViewById(R.id.opacity_seek);
-        bgPalette = findViewById(R.id.bg_palette);
-        textPalette = findViewById(R.id.text_palette);
-        accentPalette = findViewById(R.id.accent_palette);
         fontGroup = findViewById(R.id.font_group);
         scaleGroup = findViewById(R.id.scale_group);
 
@@ -71,10 +68,7 @@ public class CustomizeActivity extends Activity {
 
         findViewById(R.id.reset_btn).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_BG_COLOR, WidgetPrefs.BG_PALETTE[0]);
                 WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_BG_ALPHA, 240);
-                WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_TEXT_COLOR, WidgetPrefs.TEXT_PALETTE[0]);
-                WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_ACCENT_COLOR, WidgetPrefs.ACCENT_PALETTE[0]);
                 WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_FONT, WidgetPrefs.FONT_DEFAULT);
                 WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_TEXT_SCALE, WidgetPrefs.SCALE_MEDIUM);
                 rebuildControls();
@@ -106,41 +100,8 @@ public class CustomizeActivity extends Activity {
         opacitySeek.setProgress(pct);
         opacityValue.setText(pct + "%");
 
-        buildColorRow(bgPalette, WidgetPrefs.BG_PALETTE, prefs.bgColor, WidgetPrefs.KEY_BG_COLOR);
-        buildColorRow(textPalette, WidgetPrefs.TEXT_PALETTE, prefs.textColor, WidgetPrefs.KEY_TEXT_COLOR);
-        buildColorRow(accentPalette, WidgetPrefs.ACCENT_PALETTE, prefs.accentColor, WidgetPrefs.KEY_ACCENT_COLOR);
         buildChipRow(fontGroup, FONT_NAMES, prefs.fontStyle, WidgetPrefs.KEY_FONT);
         buildChipRow(scaleGroup, SCALE_NAMES, prefs.textScale, WidgetPrefs.KEY_TEXT_SCALE);
-    }
-
-    private void buildColorRow(LinearLayout container, int[] colors, int selected, final String key) {
-        container.removeAllViews();
-        int size = dp(34);
-        int margin = dp(10);
-        for (final int color : colors) {
-            View dot = new View(this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-            lp.setMarginEnd(margin);
-            dot.setLayoutParams(lp);
-
-            GradientDrawable gd = new GradientDrawable();
-            gd.setShape(GradientDrawable.OVAL);
-            gd.setColor(color);
-            if (color == selected) {
-                gd.setStroke(dp(3), getColor(R.color.accent));
-            } else {
-                gd.setStroke(dp(1), 0x44888888);
-            }
-            dot.setBackground(gd);
-            dot.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    WidgetPrefs.saveInt(CustomizeActivity.this, key, color);
-                    rebuildControls();
-                    applyAndRefreshWidgets(true);
-                }
-            });
-            container.addView(dot);
-        }
     }
 
     private void buildChipRow(LinearLayout container, String[] labels, int selected, final String key) {
@@ -178,16 +139,17 @@ public class CustomizeActivity extends Activity {
 
     private void applyAndRefreshWidgets(boolean updateRemote) {
         WidgetPrefs prefs = WidgetPrefs.load(this);
-        int primary = prefs.textColor;
-        int secondary = prefs.secondaryTextColor();
+        int primary = getColor(R.color.widget_text_primary);
+        int secondary = getColor(R.color.widget_text_secondary);
+        int accent = getColor(R.color.widget_accent);
         float s = prefs.scaleFactor();
         Typeface tf = prefs.previewTypeface();
 
-        pBg.setColorFilter(prefs.bgColor);
+        pBg.setColorFilter(getColor(R.color.widget_bg));
         pBg.setImageAlpha(prefs.bgAlpha);
-        pDot.setColorFilter(prefs.accentColor);
-        pIcUnlock.setColorFilter(prefs.accentColor);
-        pPillUnlocks.setColorFilter(prefs.pillBgColor());
+        pDot.setColorFilter(accent);
+        pIcUnlock.setColorFilter(accent);
+        pPillUnlocks.setColorFilter(getColor(R.color.widget_pill));
 
         long totalMs = sampleDay != null ? sampleDay.screenOnMs : 2 * 3600_000L + 15 * 60_000L;
         long appsMs = sampleDay != null ? sampleDay.totalMs : 1 * 3600_000L + 45 * 60_000L;
@@ -200,7 +162,7 @@ public class CustomizeActivity extends Activity {
         pOutside.setText(UsageCalculator.formatDuration(outsideMs));
 
         int share = totalMs > 0 ? (int) (appsMs * 1000 / totalMs) : 650;
-        pBar.setImageBitmap(prefs.createProgressBitmap(share, 1000));
+        pBar.setImageBitmap(WidgetPrefs.createProgressBitmap(this, share, 1000));
 
         TextView[] primaries = { pTotal, pUnlocks, pApps, pOutside };
         for (TextView tv : primaries) { tv.setTextColor(primary); tv.setTypeface(tf); }

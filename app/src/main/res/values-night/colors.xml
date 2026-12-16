@@ -6,4 +6,11 @@
     <color name="text_secondary">#A3AAC2</color>
     <color name="accent">#8F8FFF</color>
     <color name="track">#2A3149</color>
+
+    <color name="widget_bg">#171A2E</color>
+    <color name="widget_pill">#262B4D</color>
+    <color name="widget_text_primary">#FFFFFF</color>
+    <color name="widget_text_secondary">#9AA2C7</color>
+    <color name="widget_accent">#7C7CFF</color>
+    <color name="widget_track">#2D3359</color>
 </resources>

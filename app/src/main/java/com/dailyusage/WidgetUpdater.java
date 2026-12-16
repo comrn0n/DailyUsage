@@ -9,7 +9,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
-/** Monta e aplica o conteúdo e estilo de todos os widgets (pequeno, médio e grande). */
+/** Monta e aplica o conteúdo e o tema (claro/escuro automático) de todos os widgets. */
 final class WidgetUpdater {
 
     private static final Class<?>[] PROVIDERS = { SmallWidget.class, UsageWidget.class, LargeWidget.class };
@@ -71,26 +71,25 @@ final class WidgetUpdater {
         setText(v, R.id.w_outside, UsageCalculator.formatDuration(day.outsideAppsMs()), prefs);
 
         int share = day.screenOnMs > 0 ? (int) (day.totalMs * 1000 / day.screenOnMs) : 0;
-        v.setImageViewBitmap(R.id.w_bar, prefs.createProgressBitmap(share, 1000));
+        v.setImageViewBitmap(R.id.w_bar, WidgetPrefs.createProgressBitmap(context, share, 1000));
         return v;
     }
 
     private static void applyStyle(Context ctx, RemoteViews v, int layout, WidgetPrefs prefs) {
-        int primary = prefs.textColor;
-        int secondary = prefs.secondaryTextColor();
-        int pillBg = prefs.pillBgColor();
+        int bgColor = ctx.getColor(R.color.widget_bg);
+        int pillBg = ctx.getColor(R.color.widget_pill);
+        int primary = ctx.getColor(R.color.widget_text_primary);
+        int secondary = ctx.getColor(R.color.widget_text_secondary);
+        int accent = ctx.getColor(R.color.widget_accent);
         float s = prefs.scaleFactor();
 
-        // Fundo e opacidade
-        v.setInt(R.id.w_bg, "setColorFilter", prefs.bgColor);
+        v.setInt(R.id.w_bg, "setColorFilter", bgColor);
         v.setInt(R.id.w_bg, "setImageAlpha", prefs.bgAlpha);
 
-        // Destaques e pílulas
-        v.setInt(R.id.w_dot, "setColorFilter", prefs.accentColor);
-        v.setInt(R.id.w_ic_unlock, "setColorFilter", prefs.accentColor);
+        v.setInt(R.id.w_dot, "setColorFilter", accent);
+        v.setInt(R.id.w_ic_unlock, "setColorFilter", accent);
         v.setInt(R.id.w_pill_unlocks, "setColorFilter", pillBg);
 
-        // Textos principais e secundários
         v.setTextColor(R.id.w_title, secondary);
         v.setTextColor(R.id.w_total, primary);
         v.setTextColor(R.id.w_message, secondary);
