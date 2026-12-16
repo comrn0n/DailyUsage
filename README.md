@@ -2,7 +2,7 @@
 
 Widget Android em tempo real que mostra o **tempo de tela do dia** (incluindo o tempo com a tela ligada sem nenhum app aberto) e a quantidade de **desbloqueios**. Ao tocar no widget, abre a lista de apps usados naquele dia com o tempo de cada um.
 
-Versão: **1.6** (definida no `AndroidManifest.xml`).
+Versão: **1.8** (definida no `AndroidManifest.xml`).
 
 ## Recursos
 
@@ -14,7 +14,7 @@ Versão: **1.6** (definida no `AndroidManifest.xml`).
 - **Aba Semanal com gráficos comparativos:** alterne entre as abas **Diário** e **Semanal** no topo do app para ver gráficos de barras dia a dia (Seg–Dom), curva de ritmo acumulado e barras comparativas por aplicativo entre duas semanas, além de receber uma notificação de resumo toda segunda-feira às 8h da manhã.
 - **Atualização em tempo real:** um serviço leve reage quando a tela liga, desliga ou é desbloqueada, e atualiza o widget na virada de cada minuto enquanto a tela está acesa. Com a tela apagada, não consome bateria.
 - **Tela de detalhes:** tempo total de tela, em apps, sem app, desbloqueios e lista ordenada por uso, com ícone, tempo e barra proporcional. As setas ‹ › navegam pelos últimos 7 dias. Tocar em um app abre as informações dele nas Configurações.
-- Tema claro/escuro automático no app. Nenhum acesso à internet: tudo é calculado localmente.
+- **Atualizador integrado:** na aba **Atualizar**, você pode buscar novas versões direto do GitHub Releases, acompanhar o download e instalar sem precisar abrir o navegador. Todos os dados de uso continuam sendo processados apenas no aparelho.
 
 ## Instalar e ativar
 

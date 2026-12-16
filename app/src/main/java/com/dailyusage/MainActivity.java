@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -31,14 +32,26 @@ public class MainActivity extends Activity {
     private static final int MAX_WEEKS_BACK = 2;
     private static final int REQ_NOTIF_PERMISSION = 100;
 
-    private boolean isWeeklyTab = false;
+    private static final int TAB_DAILY = 0;
+    private static final int TAB_WEEKLY = 1;
+    private static final int TAB_UPDATES = 2;
+
+    private int activeTab = TAB_DAILY;
     private int dayOffset = 0;
     private int weekOffset = 0;
     private int dailyRequestId = 0;
     private int weeklyRequestId = 0;
 
-    private TextView tabDaily, tabWeekly;
-    private View permissionCard, dailyContainer, weeklyContainer;
+    private TextView tabDaily, tabWeekly, tabUpdates;
+    private View permissionCard, dailyContainer, weeklyContainer, updatesContainer;
+
+    // Aba Atualizações
+    private TextView updateCurrentVersion, updateStatus, updateNotes;
+    private ProgressBar updateProgress;
+    private Button checkUpdateBtn, installUpdateBtn;
+    private AppUpdater.ReleaseInfo latestRelease;
+    private boolean downloadedReady = false;
+    private boolean updateBusy = false;
 
     // Aba Diário
     private TextView dateText, totalText, countText, emptyText;
@@ -61,9 +74,19 @@ public class MainActivity extends Activity {
 
         tabDaily = findViewById(R.id.tab_daily);
         tabWeekly = findViewById(R.id.tab_weekly);
+        tabUpdates = findViewById(R.id.tab_updates);
         permissionCard = findViewById(R.id.permission_card);
         dailyContainer = findViewById(R.id.daily_container);
         weeklyContainer = findViewById(R.id.weekly_container);
+        updatesContainer = findViewById(R.id.updates_container);
+
+        updateCurrentVersion = findViewById(R.id.update_current_version);
+        updateStatus = findViewById(R.id.update_status);
+        updateNotes = findViewById(R.id.update_notes);
+        updateProgress = findViewById(R.id.update_progress);
+        checkUpdateBtn = findViewById(R.id.check_update_btn);
+        installUpdateBtn = findViewById(R.id.install_update_btn);
+        updateCurrentVersion.setText(getString(R.string.update_current, getAppVersionName()));
 
         dateText = findViewById(R.id.date_text);
         totalText = findViewById(R.id.total_text);
@@ -92,10 +115,19 @@ public class MainActivity extends Activity {
         weeklyAppsContainer = findViewById(R.id.weekly_apps_container);
 
         tabDaily.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { switchTab(false); }
+            @Override public void onClick(View v) { switchTab(TAB_DAILY); }
         });
         tabWeekly.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { switchTab(true); }
+            @Override public void onClick(View v) { switchTab(TAB_WEEKLY); }
+        });
+        tabUpdates.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { switchTab(TAB_UPDATES); }
+        });
+        checkUpdateBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { checkForUpdates(); }
+        });
+        installUpdateBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startDownloadOrInstall(); }
         });
 
         prevButton.setOnClickListener(new View.OnClickListener() {
@@ -139,11 +171,21 @@ public class MainActivity extends Activity {
     private void applyIncomingIntent(Intent intent) {
         if (intent != null && intent.getBooleanExtra(WeeklyReportReceiver.EXTRA_OPEN_WEEKLY, false)) {
             weekOffset = intent.getIntExtra(WeeklyReportReceiver.EXTRA_WEEK_OFFSET, -1);
-            isWeeklyTab = true;
+            activeTab = TAB_WEEKLY;
         } else {
             dayOffset = 0;
         }
         updateTabUi();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == AppUpdater.REQ_INSTALL_UNKNOWN && downloadedReady) {
+            if (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls()) {
+                AppUpdater.installApk(this);
+            }
+        }
     }
 
     @Override
@@ -166,28 +208,35 @@ public class MainActivity extends Activity {
         requestPermissions(new String[]{ "android.permission.POST_NOTIFICATIONS" }, REQ_NOTIF_PERMISSION);
     }
 
-    private void switchTab(boolean weekly) {
-        if (isWeeklyTab == weekly) return;
-        isWeeklyTab = weekly;
+    private void switchTab(int tab) {
+        if (activeTab == tab) return;
+        activeTab = tab;
         updateTabUi();
         refreshActiveTab();
     }
 
     private void updateTabUi() {
-        if (isWeeklyTab) {
-            tabWeekly.setBackgroundResource(R.drawable.tab_selected_bg);
-            tabWeekly.setTextColor(Color.WHITE);
-            tabDaily.setBackground(null);
-            tabDaily.setTextColor(getColor(R.color.text_secondary));
-        } else {
-            tabDaily.setBackgroundResource(R.drawable.tab_selected_bg);
-            tabDaily.setTextColor(Color.WHITE);
-            tabWeekly.setBackground(null);
-            tabWeekly.setTextColor(getColor(R.color.text_secondary));
+        TextView[] tabs = { tabDaily, tabWeekly, tabUpdates };
+        for (int i = 0; i < tabs.length; i++) {
+            if (i == activeTab) {
+                tabs[i].setBackgroundResource(R.drawable.tab_selected_bg);
+                tabs[i].setTextColor(Color.WHITE);
+            } else {
+                tabs[i].setBackground(null);
+                tabs[i].setTextColor(getColor(R.color.text_secondary));
+            }
         }
     }
 
     private void refreshActiveTab() {
+        if (activeTab == TAB_UPDATES) {
+            permissionCard.setVisibility(View.GONE);
+            dailyContainer.setVisibility(View.GONE);
+            weeklyContainer.setVisibility(View.GONE);
+            updatesContainer.setVisibility(View.VISIBLE);
+            return;
+        }
+        updatesContainer.setVisibility(View.GONE);
         boolean granted = UsageCalculator.hasPermission(this);
         permissionCard.setVisibility(granted ? View.GONE : View.VISIBLE);
         if (!granted) {
@@ -195,13 +244,131 @@ public class MainActivity extends Activity {
             weeklyContainer.setVisibility(View.GONE);
             return;
         }
-        dailyContainer.setVisibility(isWeeklyTab ? View.GONE : View.VISIBLE);
-        weeklyContainer.setVisibility(isWeeklyTab ? View.VISIBLE : View.GONE);
-        if (isWeeklyTab) {
+        dailyContainer.setVisibility(activeTab == TAB_DAILY ? View.VISIBLE : View.GONE);
+        weeklyContainer.setVisibility(activeTab == TAB_WEEKLY ? View.VISIBLE : View.GONE);
+        if (activeTab == TAB_WEEKLY) {
             loadWeekly();
         } else {
             loadDaily();
         }
+    }
+
+    private String getAppVersionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "1.0";
+        }
+    }
+
+    private void checkForUpdates() {
+        if (updateBusy) return;
+        updateBusy = true;
+        downloadedReady = false;
+        latestRelease = null;
+        checkUpdateBtn.setEnabled(false);
+        installUpdateBtn.setVisibility(View.GONE);
+        updateNotes.setVisibility(View.GONE);
+        updateProgress.setVisibility(View.GONE);
+        updateStatus.setText(R.string.update_checking);
+
+        final String current = getAppVersionName();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    final AppUpdater.ReleaseInfo info = AppUpdater.fetchLatest();
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            updateBusy = false;
+                            checkUpdateBtn.setEnabled(true);
+                            if (AppUpdater.isNewer(info.version, current) && info.apkUrl != null) {
+                                latestRelease = info;
+                                String sizeMb = info.sizeBytes > 0
+                                        ? String.format(java.util.Locale.getDefault(), "%.1f MB", info.sizeBytes / (1024.0 * 1024.0))
+                                        : "APK";
+                                updateStatus.setText(getString(R.string.update_available, info.version, sizeMb));
+                                if (!info.notes.isEmpty()) {
+                                    updateNotes.setText(info.notes);
+                                    updateNotes.setVisibility(View.VISIBLE);
+                                }
+                                installUpdateBtn.setText(R.string.update_install_btn);
+                                installUpdateBtn.setVisibility(View.VISIBLE);
+                            } else {
+                                updateStatus.setText(getString(R.string.update_up_to_date, current));
+                            }
+                        }
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            updateBusy = false;
+                            checkUpdateBtn.setEnabled(true);
+                            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                            updateStatus.setText(getString(R.string.update_error, msg));
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void startDownloadOrInstall() {
+        if (updateBusy) return;
+        if (downloadedReady) {
+            if (!AppUpdater.installApk(this)) {
+                updateStatus.setText(R.string.update_need_perm);
+            }
+            return;
+        }
+        if (latestRelease == null || latestRelease.apkUrl == null) return;
+        updateBusy = true;
+        checkUpdateBtn.setEnabled(false);
+        installUpdateBtn.setEnabled(false);
+        updateProgress.setVisibility(View.VISIBLE);
+        updateProgress.setProgress(0);
+        updateStatus.setText(getString(R.string.update_downloading, 0));
+
+        final AppUpdater.ReleaseInfo rel = latestRelease;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    AppUpdater.downloadApk(getApplicationContext(), rel.apkUrl, rel.sizeBytes, new AppUpdater.ProgressCallback() {
+                        @Override public void onProgress(final int percent) {
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() {
+                                    updateProgress.setProgress(percent);
+                                    updateStatus.setText(getString(R.string.update_downloading, percent));
+                                }
+                            });
+                        }
+                    });
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            updateBusy = false;
+                            downloadedReady = true;
+                            checkUpdateBtn.setEnabled(true);
+                            installUpdateBtn.setEnabled(true);
+                            installUpdateBtn.setText(R.string.update_install_now_btn);
+                            updateProgress.setProgress(100);
+                            updateStatus.setText(R.string.update_ready);
+                            if (!AppUpdater.installApk(MainActivity.this)) {
+                                updateStatus.setText(R.string.update_need_perm);
+                            }
+                        }
+                    });
+                } catch (final Exception e) {
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            updateBusy = false;
+                            checkUpdateBtn.setEnabled(true);
+                            installUpdateBtn.setEnabled(true);
+                            String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+                            updateStatus.setText(getString(R.string.update_error, msg));
+                        }
+                    });
+                }
+            }
+        }).start();
     }
 
     private void openUsageAccessSettings() {

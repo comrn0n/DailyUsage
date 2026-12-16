@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="8" android:versionName="1.7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="9" android:versionName="1.8">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
 
     <!-- Permissão especial: concedida pelo usuário em Configurações > Acesso ao uso -->
@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Necessário no Android 11+ para obter nome e ícone dos apps usados -->
     <queries>
@@ -65,5 +67,11 @@
         <service android:name=".LiveUpdateService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Atualização em tempo real do widget de tempo de tela enquanto o aparelho está ativo." />
         </service>
+
+        <provider
+            android:name=".ApkFileProvider"
+            android:authorities="com.dailyusage.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>
