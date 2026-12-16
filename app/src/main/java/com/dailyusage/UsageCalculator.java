@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.PowerManager;
 import android.os.Process;
 
 import java.util.ArrayList;
@@ -32,7 +33,10 @@ public final class UsageCalculator {
     // Constantes de UsageEvents.Event (algumas só existem como campo público em APIs novas).
     private static final int ACTIVITY_RESUMED = 1;
     private static final int ACTIVITY_PAUSED = 2;
+    private static final int SCREEN_INTERACTIVE = 15;
     private static final int SCREEN_NON_INTERACTIVE = 16;
+    private static final int KEYGUARD_SHOWN = 17;
+    private static final int KEYGUARD_HIDDEN = 18;
     private static final int ACTIVITY_STOPPED = 23;
     private static final int DEVICE_SHUTDOWN = 26;
 
@@ -51,7 +55,14 @@ public final class UsageCalculator {
     }
 
     public static final class DayUsage {
+        /** Soma do tempo em apps (sem launcher e interface do sistema). */
         public long totalMs;
+        /** Tempo total com a tela ligada, inclusive tela inicial e tela de bloqueio. */
+        public long screenOnMs;
+        /** Quantidade de desbloqueios do aparelho. */
+        public int unlocks;
+
+        public long outsideAppsMs() { return Math.max(0, screenOnMs - totalMs); }
         public final List<AppUsage> apps = new ArrayList<>();
     }
 
@@ -103,6 +114,14 @@ public final class UsageCalculator {
         Set<String> seen = new HashSet<>();
         boolean screenOffSeen = false;
 
+        // Estado da tela: null = desconhecido (nenhum evento de tela ainda).
+        Boolean screenOn = null;
+        long screenOnStart = 0;
+        long screenOnMs = 0;
+        int screenOnCount = 0;
+        int keyguardShown = 0;
+        int keyguardHidden = 0;
+
         UsageEvents.Event e = new UsageEvents.Event();
         while (events.hasNextEvent()) {
             events.getNextEvent(e);
@@ -129,12 +148,44 @@ public final class UsageCalculator {
                     add(totals, pkg, t - dayStart);
                 }
                 seen.add(pkg);
+            } else if (type == SCREEN_INTERACTIVE) {
+                if (screenOn == null || !screenOn) {
+                    screenOn = Boolean.TRUE;
+                    screenOnStart = t;
+                    screenOnCount++;
+                }
             } else if (type == SCREEN_NON_INTERACTIVE || type == DEVICE_SHUTDOWN) {
                 closeAll(totals, resumed, sessionStart, t);
                 screenOffSeen = true;
+                if (screenOn == null) {
+                    // A tela já estava ligada à meia-noite.
+                    screenOnMs += t - dayStart;
+                } else if (screenOn) {
+                    screenOnMs += t - screenOnStart;
+                }
+                screenOn = Boolean.FALSE;
+            } else if (type == KEYGUARD_SHOWN) {
+                keyguardShown++;
+            } else if (type == KEYGUARD_HIDDEN) {
+                keyguardHidden++;
             }
         }
         closeAll(totals, resumed, sessionStart, end);
+
+        if (screenOn != null && screenOn) {
+            screenOnMs += end - screenOnStart;
+        } else if (screenOn == null) {
+            // Nenhum evento de tela no dia (Android < 9 ou tela ligada desde antes da meia-noite).
+            PowerManager power = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            boolean today = dayEnd > System.currentTimeMillis();
+            if (Build.VERSION.SDK_INT >= 28 && today && power != null && power.isInteractive()) {
+                screenOnMs = end - dayStart;
+            } else {
+                screenOnMs = -1; // calculado abaixo a partir do tempo em apps
+            }
+        }
+        // Sem tela de bloqueio configurada não há eventos de keyguard: conta cada vez que a tela ligou.
+        result.unlocks = keyguardShown == 0 && keyguardHidden == 0 ? screenOnCount : keyguardHidden;
 
         Set<String> ignored = ignoredPackages(ctx);
         PackageManager pm = ctx.getPackageManager();
@@ -143,8 +194,8 @@ public final class UsageCalculator {
             long ms = entry.getValue();
             if (ms < MIN_VISIBLE_MS || ignored.contains(pkg)) continue;
             AppUsage app = new AppUsage(pkg, ms);
-            app.label = labelOf(pm, pkg);
             if (loadDetails) {
+                app.label = labelOf(pm, pkg);
                 try { app.icon = pm.getApplicationIcon(pkg); } catch (PackageManager.NameNotFoundException ignoredEx) { app.icon = null; }
             }
             result.apps.add(app);
@@ -153,6 +204,7 @@ public final class UsageCalculator {
         Collections.sort(result.apps, new Comparator<AppUsage>() {
             @Override public int compare(AppUsage a, AppUsage b) { return Long.compare(b.timeMs, a.timeMs); }
         });
+        result.screenOnMs = Math.max(screenOnMs, result.totalMs);
         return result;
     }
 
@@ -190,12 +242,13 @@ public final class UsageCalculator {
     }
 
     public static String formatDuration(long ms) {
+        if (ms <= 0) return "0min";
         long minutes = ms / 60000;
-        if (minutes < 1) return "< 1 min";
+        if (minutes < 1) return "<1min";
         long h = minutes / 60;
         long m = minutes % 60;
-        if (h == 0) return m + " min";
-        if (m == 0) return h + " h";
-        return h + " h " + m + " min";
+        if (h == 0) return m + "min";
+        if (m == 0) return h + "h";
+        return h + "h " + m + "min";
     }
 }

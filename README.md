@@ -1,24 +1,33 @@
 # Daily Usage
 
-Widget Android que mostra o **tempo de tela do dia**. Ao tocar no widget, abre a lista de apps usados naquele dia com o tempo de cada um.
+Widget Android em tempo real que mostra o **tempo de tela do dia** (incluindo o tempo com a tela ligada sem nenhum app aberto) e a quantidade de **desbloqueios**. Ao tocar no widget, abre a lista de apps usados naquele dia com o tempo de cada um.
 
-Versão: **1.0** (definida no `AndroidManifest.xml`).
+Versão: **1.1** (definida no `AndroidManifest.xml`).
 
 ## Recursos
 
-- **Widget** (redimensionável, padrão 3×2): tempo total de tela de hoje, app mais usado e horário da última atualização. Atualiza a cada ~15 min enquanto o aparelho está em uso e sempre que o app é aberto.
-- **Tela de detalhes**: tempo total, quantidade de apps e lista ordenada por uso, com ícone, tempo e barra proporcional. As setas ‹ › navegam pelos últimos 7 dias. Tocar em um app abre as informações dele nas Configurações.
-- Tema claro/escuro automático. Nenhum acesso à internet: tudo é calculado no aparelho.
+- **Três tamanhos de widget** (todos redimensionáveis):
+  - **Pequeno (2×1):** tempo total de tela e desbloqueios.
+  - **Médio (2×2):** tempo total, desbloqueios, barra de proporção, tempo em apps e tempo sem app.
+  - **Grande (4×2):** layout expandido com cards de desbloqueios, tempo em apps e tempo sem app.
+- **Atualização em tempo real:** um serviço leve reage quando a tela liga, desliga ou é desbloqueada, e atualiza o widget na virada de cada minuto enquanto a tela está acesa. Com a tela apagada, não consome bateria.
+- **Tela de detalhes:** tempo total de tela, em apps, sem app, desbloqueios e lista ordenada por uso, com ícone, tempo e barra proporcional. As setas ‹ › navegam pelos últimos 7 dias. Tocar em um app abre as informações dele nas Configurações.
+- Tema claro/escuro automático no app. Nenhum acesso à internet: tudo é calculado localmente.
 
 ## Instalar e ativar
 
-1. Copie `DailyUsage.apk` para um celular com Android 8.0 ou superior e instale.
+1. Baixe `DailyUsage.apk` e instale em um celular com Android 8.0 ou superior.
 2. Abra o **Daily Usage** e toque em **Conceder acesso**. Ative o app em *Acesso ao uso* (*Acesso a dados de uso*).
-3. Na tela inicial, toque e segure em uma área vazia → **Widgets** → **Daily Usage / Tempo de tela** e arraste para a tela.
+3. Na tela inicial, toque e segure em uma área vazia → **Widgets** → **Daily Usage** e escolha o tamanho desejado (**Pequeno 2×1**, **Médio 2×2** ou **Grande 4×2**).
+
+> **Nota:** Para manter a atualização em tempo real sem ser encerrado pelo Android, o sistema exibe uma notificação discreta de prioridade mínima ("Daily Usage ativo"). Você pode ocultá-la nas configurações de notificação do app sem afetar o funcionamento.
 
 ## Como o tempo é calculado
 
-O tempo vem dos eventos do `UsageStatsManager` (atividade aberta/pausada, tela desligada), contados desde a meia-noite local. Launchers (tela inicial) e a interface do sistema não são contados. O resultado é parecido com o do Bem-estar digital, mas pode variar alguns minutos, pois cada fabricante aplica regras próprias. O Android guarda os eventos detalhados por cerca de uma semana; por isso, a navegação vai até 7 dias atrás.
+- **Tempo de tela:** calculado pelos eventos `SCREEN_INTERACTIVE` / `SCREEN_NON_INTERACTIVE` do `UsageStatsManager` desde a meia-noite local.
+- **Em apps:** soma do tempo em primeiro plano dos apps (launchers e interface do sistema ficam de fora).
+- **Sem app:** diferença entre o tempo de tela ligada e o tempo em apps (tela inicial, tela de bloqueio, gaveta de apps, notificações).
+- **Desbloqueios:** contagem dos eventos de desbloqueio (`KEYGUARD_HIDDEN`), ou ativações da tela caso não haja bloqueio de tela configurado.
 
 ## Compilar
 

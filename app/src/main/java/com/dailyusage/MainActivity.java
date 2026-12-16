@@ -110,12 +110,17 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 final UsageCalculator.DayUsage day = UsageCalculator.computeDay(getApplicationContext(), offset, true);
-                if (offset == 0) UsageWidget.updateAll(getApplicationContext());
+                if (offset == 0) {
+                    WidgetUpdater.updateAll(getApplicationContext());
+                    LiveUpdateService.start(getApplicationContext());
+                }
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (myRequest != requestId || isFinishing()) return;
-                        totalText.setText(UsageCalculator.formatDuration(day.totalMs));
-                        countText.setText(getResources().getQuantityString(R.plurals.apps_used, day.apps.size(), day.apps.size()));
+                        totalText.setText(UsageCalculator.formatDuration(day.screenOnMs));
+                        String appsUsed = getResources().getQuantityString(R.plurals.apps_used, day.apps.size(), day.apps.size());
+                        String unlocks = getResources().getQuantityString(R.plurals.unlocks, day.unlocks, day.unlocks);
+                        countText.setText(getString(R.string.summary_detail, UsageCalculator.formatDuration(day.totalMs), UsageCalculator.formatDuration(day.outsideAppsMs()), unlocks, appsUsed));
                         emptyText.setText(R.string.no_usage);
                         long max = day.apps.isEmpty() ? 0 : day.apps.get(0).timeMs;
                         adapter.setData(day.apps, max);
