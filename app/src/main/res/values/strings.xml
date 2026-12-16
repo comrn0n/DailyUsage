@@ -35,6 +35,12 @@
     <string name="tab_daily">Diário</string>
     <string name="tab_weekly">Semanal</string>
     <string name="tab_updates">Atualizar</string>
+    <string name="tab_about">Sobre</string>
+    <string name="about_developer_label">Desenvolvido por</string>
+    <string name="about_developer_name">Eike Miranda</string>
+    <string name="about_description">Widget e painel local de tempo de tela diário, desbloqueios e comparativo semanal com gráficos.</string>
+    <string name="about_privacy">Todos os dados de uso ficam armazenados apenas no seu aparelho. A conexão com a internet é usada somente quando você busca atualizações no GitHub.</string>
+    <string name="about_repo_btn">Ver no GitHub</string>
     <string name="update_title">Atualizações do app</string>
     <string name="update_current">Versão instalada: v%1$s</string>
     <string name="update_idle">Toque abaixo para verificar se há uma versão mais nova no GitHub.</string>

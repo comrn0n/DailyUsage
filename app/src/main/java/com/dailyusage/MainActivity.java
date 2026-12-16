@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private static final int TAB_DAILY = 0;
     private static final int TAB_WEEKLY = 1;
     private static final int TAB_UPDATES = 2;
+    private static final int TAB_ABOUT = 3;
 
     private int activeTab = TAB_DAILY;
     private int dayOffset = 0;
@@ -42,8 +43,8 @@ public class MainActivity extends Activity {
     private int dailyRequestId = 0;
     private int weeklyRequestId = 0;
 
-    private TextView tabDaily, tabWeekly, tabUpdates;
-    private View permissionCard, dailyContainer, weeklyContainer, updatesContainer;
+    private TextView tabDaily, tabWeekly, tabUpdates, tabAbout;
+    private View permissionCard, dailyContainer, weeklyContainer, updatesContainer, aboutContainer;
 
     // Aba Atualizações
     private TextView updateCurrentVersion, updateStatus, updateNotes;
@@ -75,10 +76,15 @@ public class MainActivity extends Activity {
         tabDaily = findViewById(R.id.tab_daily);
         tabWeekly = findViewById(R.id.tab_weekly);
         tabUpdates = findViewById(R.id.tab_updates);
+        tabAbout = findViewById(R.id.tab_about);
         permissionCard = findViewById(R.id.permission_card);
         dailyContainer = findViewById(R.id.daily_container);
         weeklyContainer = findViewById(R.id.weekly_container);
         updatesContainer = findViewById(R.id.updates_container);
+        aboutContainer = findViewById(R.id.about_container);
+
+        TextView aboutVersion = findViewById(R.id.about_version);
+        aboutVersion.setText("v" + getAppVersionName());
 
         updateCurrentVersion = findViewById(R.id.update_current_version);
         updateStatus = findViewById(R.id.update_status);
@@ -122,6 +128,15 @@ public class MainActivity extends Activity {
         });
         tabUpdates.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { switchTab(TAB_UPDATES); }
+        });
+        tabAbout.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { switchTab(TAB_ABOUT); }
+        });
+        findViewById(R.id.about_repo_btn).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/comrn0n/DailyUsage"));
+                try { startActivity(i); } catch (Exception ignored) { }
+            }
         });
         checkUpdateBtn.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { checkForUpdates(); }
@@ -216,7 +231,7 @@ public class MainActivity extends Activity {
     }
 
     private void updateTabUi() {
-        TextView[] tabs = { tabDaily, tabWeekly, tabUpdates };
+        TextView[] tabs = { tabDaily, tabWeekly, tabUpdates, tabAbout };
         for (int i = 0; i < tabs.length; i++) {
             if (i == activeTab) {
                 tabs[i].setBackgroundResource(R.drawable.tab_selected_bg);
@@ -229,14 +244,16 @@ public class MainActivity extends Activity {
     }
 
     private void refreshActiveTab() {
-        if (activeTab == TAB_UPDATES) {
+        if (activeTab == TAB_UPDATES || activeTab == TAB_ABOUT) {
             permissionCard.setVisibility(View.GONE);
             dailyContainer.setVisibility(View.GONE);
             weeklyContainer.setVisibility(View.GONE);
-            updatesContainer.setVisibility(View.VISIBLE);
+            updatesContainer.setVisibility(activeTab == TAB_UPDATES ? View.VISIBLE : View.GONE);
+            aboutContainer.setVisibility(activeTab == TAB_ABOUT ? View.VISIBLE : View.GONE);
             return;
         }
         updatesContainer.setVisibility(View.GONE);
+        aboutContainer.setVisibility(View.GONE);
         boolean granted = UsageCalculator.hasPermission(this);
         permissionCard.setVisibility(granted ? View.GONE : View.VISIBLE);
         if (!granted) {
