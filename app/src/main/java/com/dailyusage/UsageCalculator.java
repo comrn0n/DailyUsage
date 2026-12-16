@@ -39,6 +39,7 @@ public final class UsageCalculator {
     private static final int KEYGUARD_HIDDEN = 18;
     private static final int ACTIVITY_STOPPED = 23;
     private static final int DEVICE_SHUTDOWN = 26;
+    private static final int DEVICE_STARTUP = 27;
 
     private static final long MIN_VISIBLE_MS = 1000;
 
@@ -118,6 +119,8 @@ public final class UsageCalculator {
         Boolean screenOn = null;
         long screenOnStart = 0;
         long screenOnMs = 0;
+        long lastEventTime = dayStart;
+        long firstSessionEvent = -1;
         int screenOnCount = 0;
         int keyguardShown = 0;
         int keyguardHidden = 0;
@@ -128,6 +131,20 @@ public final class UsageCalculator {
             int type = e.getEventType();
             long t = e.getTimeStamp();
             String pkg = e.getPackageName();
+            if (firstSessionEvent < 0) firstSessionEvent = t;
+
+            if (type == DEVICE_STARTUP) {
+                // O aparelho/container iniciou aqui: qualquer sessão anterior aberta foi encerrada no último evento.
+                closeAll(totals, resumed, sessionStart, lastEventTime);
+                if (screenOn != null && screenOn) {
+                    screenOnMs += Math.max(0, lastEventTime - screenOnStart);
+                }
+                screenOn = null;
+                firstSessionEvent = -1;
+                screenOffSeen = true;
+                lastEventTime = t;
+                continue;
+            }
 
             if (type == ACTIVITY_RESUMED) {
                 Set<String> set = resumed.get(pkg);
@@ -143,7 +160,7 @@ public final class UsageCalculator {
                         Long s = sessionStart.remove(pkg);
                         if (s != null) add(totals, pkg, t - s);
                     }
-                } else if (!seen.contains(pkg) && !screenOffSeen) {
+                } else if (type == ACTIVITY_PAUSED && !seen.contains(pkg) && !screenOffSeen) {
                     // App já estava aberto antes da meia-noite: conta desde o início do dia.
                     add(totals, pkg, t - dayStart);
                 }
@@ -158,8 +175,8 @@ public final class UsageCalculator {
                 closeAll(totals, resumed, sessionStart, t);
                 screenOffSeen = true;
                 if (screenOn == null) {
-                    // A tela já estava ligada à meia-noite.
-                    screenOnMs += t - dayStart;
+                    // Não assume tela ligada desde 00:00 sem evidência; usa o primeiro evento da sessão.
+                    if (firstSessionEvent >= 0) screenOnMs += Math.max(0, t - firstSessionEvent);
                 } else if (screenOn) {
                     screenOnMs += t - screenOnStart;
                 }
@@ -169,19 +186,29 @@ public final class UsageCalculator {
             } else if (type == KEYGUARD_HIDDEN) {
                 keyguardHidden++;
             }
+            lastEventTime = t;
         }
-        closeAll(totals, resumed, sessionStart, end);
+
+        boolean isToday = dayEnd > System.currentTimeMillis();
+        PowerManager power = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+        boolean interactiveNow = isToday && power != null && power.isInteractive();
 
         if (screenOn != null && screenOn) {
-            screenOnMs += end - screenOnStart;
-        } else if (screenOn == null) {
-            // Nenhum evento de tela no dia (Android < 9 ou tela ligada desde antes da meia-noite).
-            PowerManager power = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-            boolean today = dayEnd > System.currentTimeMillis();
-            if (Build.VERSION.SDK_INT >= 28 && today && power != null && power.isInteractive()) {
-                screenOnMs = end - dayStart;
-            } else {
-                screenOnMs = -1; // calculado abaixo a partir do tempo em apps
+            // Se a sessão ficou sem evento de tela desligada (ex.: Waydroid fechado ou queda de energia),
+            // fecha no último evento real em vez de somar até a meia-noite.
+            boolean stale = isToday ? !interactiveNow : (end - lastEventTime > 10 * 60_000L);
+            long closeAt = stale ? lastEventTime : end;
+            closeAll(totals, resumed, sessionStart, closeAt);
+            screenOnMs += Math.max(0, closeAt - screenOnStart);
+        } else {
+            long closeAt = isToday && interactiveNow ? end : lastEventTime;
+            closeAll(totals, resumed, sessionStart, closeAt);
+            if (screenOn == null) {
+                if (Build.VERSION.SDK_INT >= 28 && interactiveNow && firstSessionEvent >= 0) {
+                    screenOnMs = end - firstSessionEvent;
+                } else {
+                    screenOnMs = -1; // calculado abaixo a partir do tempo em apps
+                }
             }
         }
         // Sem tela de bloqueio configurada não há eventos de keyguard: conta cada vez que a tela ligou.
