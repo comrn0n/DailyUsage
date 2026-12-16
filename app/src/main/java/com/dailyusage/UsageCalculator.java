@@ -1,0 +1,201 @@
+package com.dailyusage;
+
+import android.app.AppOpsManager;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.os.Process;
+
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Calcula o tempo em primeiro plano de cada app a partir dos eventos do UsageStatsManager.
+ * Os eventos (abertura/pausa de atividades, tela ligada/desligada) dão um resultado bem mais
+ * preciso que os "buckets" diários de queryUsageStats, parecido com o Bem-estar digital.
+ */
+public final class UsageCalculator {
+
+    // Constantes de UsageEvents.Event (algumas só existem como campo público em APIs novas).
+    private static final int ACTIVITY_RESUMED = 1;
+    private static final int ACTIVITY_PAUSED = 2;
+    private static final int SCREEN_NON_INTERACTIVE = 16;
+    private static final int ACTIVITY_STOPPED = 23;
+    private static final int DEVICE_SHUTDOWN = 26;
+
+    private static final long MIN_VISIBLE_MS = 1000;
+
+    public static final class AppUsage {
+        public final String packageName;
+        public final long timeMs;
+        public CharSequence label;
+        public Drawable icon;
+
+        AppUsage(String packageName, long timeMs) {
+            this.packageName = packageName;
+            this.timeMs = timeMs;
+        }
+    }
+
+    public static final class DayUsage {
+        public long totalMs;
+        public final List<AppUsage> apps = new ArrayList<>();
+    }
+
+    private UsageCalculator() {}
+
+    public static boolean hasPermission(Context ctx) {
+        AppOpsManager ops = (AppOpsManager) ctx.getSystemService(Context.APP_OPS_SERVICE);
+        int mode;
+        if (Build.VERSION.SDK_INT >= 29) {
+            mode = ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.getPackageName());
+        } else {
+            mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.getPackageName());
+        }
+        if (mode == AppOpsManager.MODE_DEFAULT) {
+            return ctx.checkCallingOrSelfPermission("android.permission.PACKAGE_USAGE_STATS") == PackageManager.PERMISSION_GRANTED;
+        }
+        return mode == AppOpsManager.MODE_ALLOWED;
+    }
+
+    /** Meia-noite local do dia atual somado a {@code offsetDays} (0 = hoje, -1 = ontem...). */
+    public static long startOfDay(int offsetDays) {
+        Calendar c = Calendar.getInstance();
+        c.set(Calendar.HOUR_OF_DAY, 0);
+        c.set(Calendar.MINUTE, 0);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        c.add(Calendar.DAY_OF_YEAR, offsetDays);
+        return c.getTimeInMillis();
+    }
+
+    public static DayUsage computeDay(Context ctx, int offsetDays, boolean loadDetails) {
+        long start = startOfDay(offsetDays);
+        long end = startOfDay(offsetDays + 1);
+        return compute(ctx, start, end, loadDetails);
+    }
+
+    public static DayUsage compute(Context ctx, long dayStart, long dayEnd, boolean loadDetails) {
+        DayUsage result = new DayUsage();
+        long end = Math.min(dayEnd, System.currentTimeMillis());
+        if (end <= dayStart) return result;
+
+        UsageStatsManager usm = (UsageStatsManager) ctx.getSystemService(Context.USAGE_STATS_SERVICE);
+        UsageEvents events = usm.queryEvents(dayStart, end);
+        if (events == null) return result;
+
+        Map<String, Long> totals = new HashMap<>();
+        Map<String, Set<String>> resumed = new HashMap<>(); // pacote -> atividades em primeiro plano
+        Map<String, Long> sessionStart = new HashMap<>();   // pacote -> início da sessão atual
+        Set<String> seen = new HashSet<>();
+        boolean screenOffSeen = false;
+
+        UsageEvents.Event e = new UsageEvents.Event();
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e);
+            int type = e.getEventType();
+            long t = e.getTimeStamp();
+            String pkg = e.getPackageName();
+
+            if (type == ACTIVITY_RESUMED) {
+                Set<String> set = resumed.get(pkg);
+                if (set == null) { set = new HashSet<>(); resumed.put(pkg, set); }
+                if (set.isEmpty()) sessionStart.put(pkg, t);
+                set.add(String.valueOf(e.getClassName()));
+                seen.add(pkg);
+            } else if (type == ACTIVITY_PAUSED || type == ACTIVITY_STOPPED) {
+                Set<String> set = resumed.get(pkg);
+                String cls = String.valueOf(e.getClassName());
+                if (set != null && set.remove(cls)) {
+                    if (set.isEmpty()) {
+                        Long s = sessionStart.remove(pkg);
+                        if (s != null) add(totals, pkg, t - s);
+                    }
+                } else if (!seen.contains(pkg) && !screenOffSeen) {
+                    // App já estava aberto antes da meia-noite: conta desde o início do dia.
+                    add(totals, pkg, t - dayStart);
+                }
+                seen.add(pkg);
+            } else if (type == SCREEN_NON_INTERACTIVE || type == DEVICE_SHUTDOWN) {
+                closeAll(totals, resumed, sessionStart, t);
+                screenOffSeen = true;
+            }
+        }
+        closeAll(totals, resumed, sessionStart, end);
+
+        Set<String> ignored = ignoredPackages(ctx);
+        PackageManager pm = ctx.getPackageManager();
+        for (Map.Entry<String, Long> entry : totals.entrySet()) {
+            String pkg = entry.getKey();
+            long ms = entry.getValue();
+            if (ms < MIN_VISIBLE_MS || ignored.contains(pkg)) continue;
+            AppUsage app = new AppUsage(pkg, ms);
+            app.label = labelOf(pm, pkg);
+            if (loadDetails) {
+                try { app.icon = pm.getApplicationIcon(pkg); } catch (PackageManager.NameNotFoundException ignoredEx) { app.icon = null; }
+            }
+            result.apps.add(app);
+            result.totalMs += ms;
+        }
+        Collections.sort(result.apps, new Comparator<AppUsage>() {
+            @Override public int compare(AppUsage a, AppUsage b) { return Long.compare(b.timeMs, a.timeMs); }
+        });
+        return result;
+    }
+
+    private static void add(Map<String, Long> totals, String pkg, long ms) {
+        if (ms <= 0) return;
+        Long cur = totals.get(pkg);
+        totals.put(pkg, (cur == null ? 0 : cur) + ms);
+    }
+
+    private static void closeAll(Map<String, Long> totals, Map<String, Set<String>> resumed, Map<String, Long> sessionStart, long t) {
+        for (Map.Entry<String, Long> s : sessionStart.entrySet()) add(totals, s.getKey(), t - s.getValue());
+        sessionStart.clear();
+        resumed.clear();
+    }
+
+    /** Telas iniciais (launchers) e a interface do sistema não contam como uso de app. */
+    private static Set<String> ignoredPackages(Context ctx) {
+        Set<String> out = new HashSet<>();
+        out.add("com.android.systemui");
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        List<ResolveInfo> list = ctx.getPackageManager().queryIntentActivities(home, 0);
+        for (ResolveInfo ri : list) {
+            if (ri.activityInfo != null) out.add(ri.activityInfo.packageName);
+        }
+        return out;
+    }
+
+    private static CharSequence labelOf(PackageManager pm, String pkg) {
+        try {
+            ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+            return pm.getApplicationLabel(ai);
+        } catch (PackageManager.NameNotFoundException e) {
+            return pkg;
+        }
+    }
+
+    public static String formatDuration(long ms) {
+        long minutes = ms / 60000;
+        if (minutes < 1) return "< 1 min";
+        long h = minutes / 60;
+        long m = minutes % 60;
+        if (h == 0) return m + " min";
+        if (m == 0) return h + " h";
+        return h + " h " + m + " min";
+    }
+}

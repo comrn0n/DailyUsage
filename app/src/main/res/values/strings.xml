@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Daily Usage</string>
+    <string name="widget_name">Tempo de tela</string>
+    <string name="widget_description">Mostra o tempo de uso de tela de hoje</string>
+    <string name="widget_title">Tempo de tela hoje</string>
+    <string name="widget_need_permission">Toque para permitir o acesso ao uso</string>
+    <string name="widget_no_usage">Nenhum app usado ainda</string>
+    <string name="widget_top_app">Mais usado: %1$s · %2$s</string>
+    <string name="widget_updated">Atualizado às %1$s</string>
+    <string name="today">Hoje</string>
+    <string name="yesterday">Ontem</string>
+    <string name="prev_day">Dia anterior</string>
+    <string name="next_day">Próximo dia</string>
+    <string name="total_label">Tempo de tela</string>
+    <string name="loading">Carregando…</string>
+    <string name="no_usage">Nenhum app usado neste dia.</string>
+    <string name="permission_title">Permissão necessária</string>
+    <string name="permission_text">Para mostrar o tempo de uso, ative o Daily Usage em \"Acesso ao uso\" (Acesso a dados de uso). Os dados ficam apenas no aparelho.</string>
+    <string name="grant">Conceder acesso</string>
+    <plurals name="apps_used">
+        <item quantity="one">%d app usado</item>
+        <item quantity="other">%d apps usados</item>
+    </plurals>
+</resources>
