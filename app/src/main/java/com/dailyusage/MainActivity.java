@@ -59,6 +59,9 @@ public class MainActivity extends Activity {
         findViewById(R.id.grant_button).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openUsageAccessSettings(); }
         });
+        findViewById(R.id.customize_btn).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, CustomizeActivity.class)); }
+        });
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 UsageCalculator.AppUsage app = adapter.getItem(position);

@@ -5,10 +5,11 @@ import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
-/** Monta e aplica o conteúdo de todos os widgets (pequeno, médio e grande). */
+/** Monta e aplica o conteúdo e estilo de todos os widgets (pequeno, médio e grande). */
 final class WidgetUpdater {
 
     private static final Class<?>[] PROVIDERS = { SmallWidget.class, UsageWidget.class, LargeWidget.class };
@@ -30,6 +31,8 @@ final class WidgetUpdater {
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         UsageCalculator.DayUsage day = null;
         boolean computed = false;
+        WidgetPrefs prefs = WidgetPrefs.load(context);
+
         for (int i = 0; i < PROVIDERS.length; i++) {
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, PROVIDERS[i]));
             if (ids == null || ids.length == 0) continue;
@@ -37,21 +40,23 @@ final class WidgetUpdater {
                 day = UsageCalculator.hasPermission(context) ? UsageCalculator.computeDay(context, 0, false) : null;
                 computed = true;
             }
-            manager.updateAppWidget(ids, build(context, LAYOUTS[i], day));
+            manager.updateAppWidget(ids, build(context, LAYOUTS[i], day, prefs));
         }
         return day;
     }
 
-    private static RemoteViews build(Context context, int layout, UsageCalculator.DayUsage day) {
+    private static RemoteViews build(Context context, int layout, UsageCalculator.DayUsage day, WidgetPrefs prefs) {
         RemoteViews v = new RemoteViews(context.getPackageName(), layout);
 
         Intent open = new Intent(context, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(android.R.id.background, pi);
 
+        applyStyle(context, v, layout, prefs);
+
         if (day == null) {
-            v.setTextViewText(R.id.w_total, "--");
-            v.setTextViewText(R.id.w_message, context.getString(R.string.widget_need_permission));
+            setText(v, R.id.w_total, "--", prefs);
+            setText(v, R.id.w_message, context.getString(R.string.widget_need_permission), prefs);
             v.setViewVisibility(R.id.w_message, View.VISIBLE);
             v.setViewVisibility(R.id.w_stats, View.GONE);
             return v;
@@ -59,18 +64,80 @@ final class WidgetUpdater {
 
         v.setViewVisibility(R.id.w_message, View.GONE);
         v.setViewVisibility(R.id.w_stats, View.VISIBLE);
-        v.setTextViewText(R.id.w_total, UsageCalculator.formatDuration(day.screenOnMs));
+
+        setText(v, R.id.w_total, UsageCalculator.formatDuration(day.screenOnMs), prefs);
+        setText(v, R.id.w_unlocks, String.valueOf(day.unlocks), prefs);
+        setText(v, R.id.w_apps, UsageCalculator.formatDuration(day.totalMs), prefs);
+        setText(v, R.id.w_outside, UsageCalculator.formatDuration(day.outsideAppsMs()), prefs);
+
+        int share = day.screenOnMs > 0 ? (int) (day.totalMs * 1000 / day.screenOnMs) : 0;
+        v.setImageViewBitmap(R.id.w_bar, prefs.createProgressBitmap(share, 1000));
+        return v;
+    }
+
+    private static void applyStyle(Context ctx, RemoteViews v, int layout, WidgetPrefs prefs) {
+        int primary = prefs.textColor;
+        int secondary = prefs.secondaryTextColor();
+        int pillBg = prefs.pillBgColor();
+        float s = prefs.scaleFactor();
+
+        // Fundo e opacidade
+        v.setInt(R.id.w_bg, "setColorFilter", prefs.bgColor);
+        v.setInt(R.id.w_bg, "setImageAlpha", prefs.bgAlpha);
+
+        // Destaques e pílulas
+        v.setInt(R.id.w_dot, "setColorFilter", prefs.accentColor);
+        v.setInt(R.id.w_ic_unlock, "setColorFilter", prefs.accentColor);
+        v.setInt(R.id.w_pill_unlocks, "setColorFilter", pillBg);
+
+        // Textos principais e secundários
+        v.setTextColor(R.id.w_title, secondary);
+        v.setTextColor(R.id.w_total, primary);
+        v.setTextColor(R.id.w_message, secondary);
+        v.setTextColor(R.id.w_unlocks, primary);
+        v.setTextColor(R.id.w_apps, primary);
+        v.setTextColor(R.id.w_outside, primary);
+        v.setTextColor(R.id.w_apps_label, secondary);
+        v.setTextColor(R.id.w_outside_label, secondary);
+
+        setText(v, R.id.w_title, ctx.getString(layout == R.layout.widget_large ? R.string.widget_title_today : R.string.widget_title), prefs);
+        setText(v, R.id.w_apps_label, ctx.getString(R.string.widget_in_apps), prefs);
+        setText(v, R.id.w_outside_label, ctx.getString(R.string.widget_outside_apps), prefs);
 
         if (layout == R.layout.widget_small) {
-            v.setTextViewText(R.id.w_unlocks, context.getResources().getQuantityString(R.plurals.unlocks, day.unlocks, day.unlocks));
-            return v;
-        }
+            v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, 9f * s);
+            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 21f * s);
+            v.setTextViewTextSize(R.id.w_unlocks, TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            v.setTextViewTextSize(R.id.w_apps_label, TypedValue.COMPLEX_UNIT_SP, 9f * s);
+            v.setTextViewTextSize(R.id.w_apps, TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            v.setTextViewTextSize(R.id.w_outside_label, TypedValue.COMPLEX_UNIT_SP, 9f * s);
+            v.setTextViewTextSize(R.id.w_outside, TypedValue.COMPLEX_UNIT_SP, 10f * s);
+        } else if (layout == R.layout.widget_medium) {
+            v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 27f * s);
+            v.setTextViewTextSize(R.id.w_unlocks, TypedValue.COMPLEX_UNIT_SP, 11f * s);
+            v.setTextViewTextSize(R.id.w_apps_label, TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            v.setTextViewTextSize(R.id.w_apps, TypedValue.COMPLEX_UNIT_SP, 12f * s);
+            v.setTextViewTextSize(R.id.w_outside_label, TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            v.setTextViewTextSize(R.id.w_outside, TypedValue.COMPLEX_UNIT_SP, 12f * s);
+        } else {
+            v.setInt(R.id.w_pill_apps, "setColorFilter", pillBg);
+            v.setInt(R.id.w_pill_outside, "setColorFilter", pillBg);
+            v.setTextColor(R.id.w_unlocks_label, secondary);
+            setText(v, R.id.w_unlocks_label, ctx.getString(R.string.widget_unlocks_label), prefs);
 
-        v.setTextViewText(R.id.w_unlocks, String.valueOf(day.unlocks));
-        v.setTextViewText(R.id.w_apps, UsageCalculator.formatDuration(day.totalMs));
-        v.setTextViewText(R.id.w_outside, UsageCalculator.formatDuration(day.outsideAppsMs()));
-        int share = day.screenOnMs > 0 ? (int) (day.totalMs * 1000 / day.screenOnMs) : 0;
-        v.setProgressBar(R.id.w_bar, 1000, share, false);
-        return v;
+            v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, 11f * s);
+            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 31f * s);
+            v.setTextViewTextSize(R.id.w_unlocks, TypedValue.COMPLEX_UNIT_SP, 18f * s);
+            v.setTextViewTextSize(R.id.w_unlocks_label, TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            v.setTextViewTextSize(R.id.w_apps_label, TypedValue.COMPLEX_UNIT_SP, 11f * s);
+            v.setTextViewTextSize(R.id.w_apps, TypedValue.COMPLEX_UNIT_SP, 13f * s);
+            v.setTextViewTextSize(R.id.w_outside_label, TypedValue.COMPLEX_UNIT_SP, 11f * s);
+            v.setTextViewTextSize(R.id.w_outside, TypedValue.COMPLEX_UNIT_SP, 13f * s);
+        }
+    }
+
+    private static void setText(RemoteViews v, int id, CharSequence text, WidgetPrefs prefs) {
+        v.setTextViewText(id, prefs.styledText(text));
     }
 }

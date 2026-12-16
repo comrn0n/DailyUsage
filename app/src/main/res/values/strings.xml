@@ -22,6 +22,16 @@
     <string name="permission_title">Permissão necessária</string>
     <string name="permission_text">Para mostrar o tempo de uso, ative o Daily Usage em \"Acesso ao uso\" (Acesso a dados de uso). Os dados ficam apenas no aparelho.</string>
     <string name="grant">Conceder acesso</string>
+    <string name="customize_widget">Personalizar widget</string>
+    <string name="customize_short">Personalizar</string>
+    <string name="bg_color_label">Cor de fundo</string>
+    <string name="opacity_label">Opacidade</string>
+    <string name="text_color_label">Cor do texto</string>
+    <string name="accent_color_label">Cor de destaque</string>
+    <string name="font_label">Estilo da letra</string>
+    <string name="text_size_label">Tamanho da letra</string>
+    <string name="reset_defaults">Restaurar padrão</string>
+    <string name="back">Voltar</string>
     <string name="live_channel">Atualização em tempo real</string>
     <string name="live_channel_description">Mantém o widget de tempo de tela atualizado enquanto o aparelho está ativo</string>
     <string name="live_title">Daily Usage ativo</string>
