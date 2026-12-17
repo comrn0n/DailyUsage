@@ -16,6 +16,7 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
         WeeklyReportReceiver.scheduleNext(context);
+        UpdateCheckReceiver.schedule(context);
         if (!WidgetUpdater.hasWidgets(context)) return;
         BaseWidget.scheduleFallback(context);
         LiveUpdateService.start(context);

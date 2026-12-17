@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="12" android:versionName="2.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="13" android:versionName="2.1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
 
     <!-- Permissão especial: concedida pelo usuário em Configurações > Acesso ao uso -->
@@ -63,6 +63,7 @@
         </receiver>
 
         <receiver android:name=".WeeklyReportReceiver" android:exported="false" />
+        <receiver android:name=".UpdateCheckReceiver" android:exported="false" />
 
         <service android:name=".LiveUpdateService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Atualização em tempo real do widget de tempo de tela enquanto o aparelho está ativo." />

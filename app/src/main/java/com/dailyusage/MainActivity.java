@@ -173,7 +173,9 @@ public class MainActivity extends Activity {
         });
 
         WeeklyReportReceiver.scheduleNext(this);
+        UpdateCheckReceiver.schedule(this);
         applyIncomingIntent(getIntent());
+        UpdateCheckReceiver.checkIfDueAsync(this);
     }
 
     @Override
@@ -184,7 +186,9 @@ public class MainActivity extends Activity {
     }
 
     private void applyIncomingIntent(Intent intent) {
-        if (intent != null && intent.getBooleanExtra(WeeklyReportReceiver.EXTRA_OPEN_WEEKLY, false)) {
+        if (intent != null && intent.getBooleanExtra(UpdateCheckReceiver.EXTRA_OPEN_UPDATES, false)) {
+            activeTab = TAB_UPDATES;
+        } else if (intent != null && intent.getBooleanExtra(WeeklyReportReceiver.EXTRA_OPEN_WEEKLY, false)) {
             weekOffset = intent.getIntExtra(WeeklyReportReceiver.EXTRA_WEEK_OFFSET, -1);
             activeTab = TAB_WEEKLY;
         } else {
@@ -250,6 +254,9 @@ public class MainActivity extends Activity {
             weeklyContainer.setVisibility(View.GONE);
             updatesContainer.setVisibility(activeTab == TAB_UPDATES ? View.VISIBLE : View.GONE);
             aboutContainer.setVisibility(activeTab == TAB_ABOUT ? View.VISIBLE : View.GONE);
+            if (activeTab == TAB_UPDATES && latestRelease == null && !updateBusy) {
+                checkForUpdates();
+            }
             return;
         }
         updatesContainer.setVisibility(View.GONE);

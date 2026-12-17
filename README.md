@@ -2,7 +2,7 @@
 
 Widget Android em tempo real que mostra o **tempo de tela do dia** (incluindo o tempo com a tela ligada sem nenhum app aberto) e a quantidade de **desbloqueios**. Ao tocar no widget, abre a lista de apps usados naquele dia com o tempo de cada um.
 
-Versão: **2.0** (definida no `AndroidManifest.xml`).
+Versão: **2.1** (definida no `AndroidManifest.xml`).
 
 ## Recursos
 

@@ -54,6 +54,10 @@
     <string name="update_check_btn">Buscar atualizações</string>
     <string name="update_install_btn">Baixar e instalar</string>
     <string name="update_install_now_btn">Instalar atualização</string>
+    <string name="update_notif_channel">Atualizações do app</string>
+    <string name="update_notif_channel_desc">Avisa na barra de notificações quando sair uma nova versão</string>
+    <string name="update_notif_title">Daily Usage v%1$s disponível</string>
+    <string name="update_notif_body">Toque para baixar e atualizar o aplicativo.</string>
     <string name="prev_week">Semana anterior</string>
     <string name="next_week">Próxima semana</string>
     <string name="weekly_this">Esta semana</string>
