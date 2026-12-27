@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="18" android:versionName="2.6">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dailyusage" android:versionCode="19" android:versionName="2.7">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
 
     <!-- Permissão especial: concedida pelo usuário em Configurações > Acesso ao uso -->

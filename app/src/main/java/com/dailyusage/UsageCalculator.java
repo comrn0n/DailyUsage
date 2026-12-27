@@ -2,6 +2,7 @@ package com.dailyusage;
 
 import android.app.AppOpsManager;
 import android.app.KeyguardManager;
+import android.app.usage.EventStats;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
@@ -446,6 +447,11 @@ public final class UsageCalculator {
         List<UsageStats> weeklyBuckets = (usm != null && rangeEnd > rangeStart)
                 ? usm.queryUsageStats(UsageStatsManager.INTERVAL_WEEKLY, rangeStart, rangeEnd)
                 : null;
+        // EventStats semanais agregam KEYGUARD_HIDDEN (desbloqueios) por semana, com retenção
+        // bem maior que os eventos diários. Usado para recuperar os desbloqueios da semana anterior.
+        List<EventStats> weeklyEventStats = (usm != null && Build.VERSION.SDK_INT >= 28 && rangeEnd > rangeStart)
+                ? usm.queryEventStats(UsageStatsManager.INTERVAL_WEEKLY, rangeStart, rangeEnd)
+                : null;
 
         Map<String, Long> currentApps = new HashMap<>();
         Map<String, Long> previousApps = new HashMap<>();
@@ -490,6 +496,15 @@ public final class UsageCalculator {
             }
         }
 
+        // Fallback para os desbloqueios da semana anterior via EventStats semanais
+        // (queryEventStats), já que o Android pode ter podado os eventos diários de keyguard.
+        int prevWeeklyUnlocks = extractWeeklyUnlocks(weeklyEventStats, prevWeekStart, curWeekStart);
+        if (prevWeeklyUnlocks > summary.previousFullWeekUnlocks) {
+            summary.previousFullWeekUnlocks = prevWeeklyUnlocks;
+            fillWeekUnlocks(summary.previousUnlocks, prevWeeklyUnlocks);
+            summary.previousUnlockDays = 7;
+        }
+
         // Semana selecionada (Seg..Hoje se weekOffset == 0, ou Seg..Dom se semana fechada)
         for (int i = 0; i < summary.comparedDays; i++) {
             int dayOff = mondayOffsetDays + i;
@@ -518,6 +533,15 @@ public final class UsageCalculator {
                 // dias vazios para que a semana selecionada (passada) apareça completa nos gráficos.
                 fillWeekDays(summary.currentDaysMs, curWeeklySum);
                 summary.currentActiveDays = 7;
+            }
+        }
+
+        // Mesmo tratamento de desbloqueios para uma semana selecionada já encerrada (passada).
+        if (weekOffset < 0) {
+            int curWeeklyUnlocks = extractWeeklyUnlocks(weeklyEventStats, curWeekStart, curWeekEnd);
+            if (curWeeklyUnlocks > summary.currentComparedUnlocks) {
+                summary.currentComparedUnlocks = curWeeklyUnlocks;
+                fillWeekUnlocks(summary.currentUnlocks, curWeeklyUnlocks);
             }
         }
 
@@ -637,6 +661,51 @@ public final class UsageCalculator {
         return out;
     }
 
+    /**
+     * Soma os desbloqueios de uma semana a partir dos EventStats semanais (queryEventStats).
+     * O Android agrega KEYGUARD_HIDDEN, KEYGUARD_SHOWN e SCREEN_INTERACTIVE por intervalo.
+     * Segue a mesma lógica de contagem de {@link #compute}: quando há eventos de keyguard,
+     * conta KEYGUARD_HIDDEN; caso contrário (sem tela de bloqueio), conta as ligadas de tela.
+     * Retorna -1 quando não há dados para a semana informada.
+     */
+    private static int extractWeeklyUnlocks(List<EventStats> eventStats, long weekStart, long weekEnd) {
+        if (eventStats == null) return -1;
+        int keyguardShown = 0;
+        int keyguardHidden = 0;
+        int screenInteractive = 0;
+        boolean found = false;
+
+        for (EventStats s : eventStats) {
+            if (s == null) continue;
+            long bStart = s.getFirstTimeStamp();
+            long bEnd = s.getLastTimeStamp();
+            long ref;
+            if (bStart > 0 && bEnd > bStart && (bEnd - bStart) <= 10 * 86400_000L) {
+                ref = bStart + (bEnd - bStart) / 2;
+            } else if (bStart > 0 && bEnd > bStart) {
+                continue;
+            } else {
+                long lastEvent = s.getLastEventTime();
+                ref = lastEvent > 0 ? lastEvent : bEnd;
+            }
+            if (ref < weekStart || ref >= weekEnd) continue;
+
+            found = true;
+            int type = s.getEventType();
+            int count = Math.max(0, s.getCount());
+            if (type == SCREEN_INTERACTIVE) {
+                screenInteractive = Math.max(screenInteractive, count);
+            } else if (type == KEYGUARD_SHOWN) {
+                keyguardShown = Math.max(keyguardShown, count);
+            } else if (type == KEYGUARD_HIDDEN) {
+                keyguardHidden = Math.max(keyguardHidden, count);
+            }
+        }
+
+        if (!found) return -1;
+        return (keyguardShown == 0 && keyguardHidden == 0) ? screenInteractive : keyguardHidden;
+    }
+
     private static long sumValues(Map<String, Long> map) {
         long sum = 0;
         for (Long v : map.values()) sum += v;
@@ -673,6 +742,33 @@ public final class UsageCalculator {
             boolean target = missingDays > 0 ? days[i] <= 0 : true;
             if (!target) continue;
             days[i] += share + (filled < remainder ? 1 : 0);
+            filled++;
+        }
+    }
+
+    /**
+     * Versão de {@link #fillWeekDays} para contagens de desbloqueio: completa os dias sem
+     * contagem usando o total semanal dos EventStats, preservando os dias já recuperados.
+     */
+    private static void fillWeekUnlocks(int[] unlocks, int weeklyTotal) {
+        int recovered = 0;
+        int missingDays = 0;
+        for (int i = 0; i < 7; i++) {
+            recovered += unlocks[i];
+            if (unlocks[i] <= 0) missingDays++;
+        }
+
+        int missing = weeklyTotal - recovered;
+        if (missing <= 0) return;
+
+        int fillCount = missingDays > 0 ? missingDays : 7;
+        int share = missing / fillCount;
+        int remainder = missing % fillCount;
+        int filled = 0;
+        for (int i = 0; i < 7; i++) {
+            boolean target = missingDays > 0 ? unlocks[i] <= 0 : true;
+            if (!target) continue;
+            unlocks[i] += share + (filled < remainder ? 1 : 0);
             filled++;
         }
     }
