@@ -63,11 +63,13 @@
     <string name="weekly_this">Esta semana</string>
     <string name="weekly_last">Semana passada</string>
     <string name="weekly_prev_ref">Semana anterior</string>
-    <string name="weekly_period_partial">Mesmos %1$d dias (Seg–hoje) vs semana anterior</string>
+    <string name="weekly_period_partial">%1$d dias decorridos vs média da semana anterior</string>
     <string name="weekly_period_full">Semana fechada (Seg–Dom) vs semana anterior</string>
     <string name="weekly_avg">Média: %1$s/dia</string>
     <string name="weekly_improved">Melhorou · %1$s a menos (%2$d%%)</string>
     <string name="weekly_worsened">Piorou · %1$s a mais (%2$d%%)</string>
+    <string name="weekly_improved_avg">Melhorou · %1$s/dia a menos (%2$d%%)</string>
+    <string name="weekly_worsened_avg">Piorou · %1$s/dia a mais (%2$d%%)</string>
     <string name="weekly_same">Estável · mesmo ritmo da semana anterior</string>
     <string name="weekly_no_prev">Sem histórico da semana anterior ainda</string>
     <string name="chart_bars_title">Uso por dia (Seg a Dom)</string>

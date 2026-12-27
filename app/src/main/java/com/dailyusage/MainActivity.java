@@ -502,22 +502,25 @@ public class MainActivity extends Activity {
             weeklyPeriodSub.setText(R.string.weekly_period_full);
         }
 
-        weeklyCurTotal.setText(UsageCalculator.formatDuration(data.currentComparedMs));
-        weeklyCurAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(data.currentComparedMs / days)));
-        weeklyPrevTotal.setText(UsageCalculator.formatDuration(data.previousComparedMs));
-        weeklyPrevAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(data.previousComparedMs / days)));
+        long curDailyAvg = data.currentComparedMs / days;
+        long prevDailyAvg = data.previousFullWeekMs / 7;
 
-        long diff = data.currentComparedMs - data.previousComparedMs;
-        if (data.previousComparedMs <= 0) {
+        weeklyCurTotal.setText(UsageCalculator.formatDuration(data.currentComparedMs));
+        weeklyCurAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(curDailyAvg)));
+        weeklyPrevTotal.setText(UsageCalculator.formatDuration(data.previousFullWeekMs));
+        weeklyPrevAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(prevDailyAvg)));
+
+        long avgDiff = curDailyAvg - prevDailyAvg;
+        if (data.previousFullWeekMs <= 0) {
             weeklyStatus.setText(R.string.weekly_no_prev);
             weeklyStatus.setTextColor(Color.WHITE);
-        } else if (diff < -60_000L) {
-            int pct = Math.max(1, (int) Math.round(-diff * 100.0 / data.previousComparedMs));
-            weeklyStatus.setText(getString(R.string.weekly_improved, UsageCalculator.formatDuration(-diff), pct));
+        } else if (avgDiff < -60_000L) {
+            int pct = Math.max(1, (int) Math.round(-avgDiff * 100.0 / prevDailyAvg));
+            weeklyStatus.setText(getString(R.string.weekly_improved_avg, UsageCalculator.formatDuration(-avgDiff), pct));
             weeklyStatus.setTextColor(0xFF86EFAC);
-        } else if (diff > 60_000L) {
-            int pct = Math.max(1, (int) Math.round(diff * 100.0 / data.previousComparedMs));
-            weeklyStatus.setText(getString(R.string.weekly_worsened, UsageCalculator.formatDuration(diff), pct));
+        } else if (avgDiff > 60_000L) {
+            int pct = Math.max(1, (int) Math.round(avgDiff * 100.0 / prevDailyAvg));
+            weeklyStatus.setText(getString(R.string.weekly_worsened_avg, UsageCalculator.formatDuration(avgDiff), pct));
             weeklyStatus.setTextColor(0xFFFCA5A5);
         } else {
             weeklyStatus.setText(R.string.weekly_same);

@@ -207,9 +207,10 @@ public final class UsageCalculator {
                 } else {
                     activeClass = cls;
                 }
-                // Se já estava desbloqueado antes da meia-noite sem evento inicial, começa só aqui no app aberto.
+                // Se houve atividade em primeiro plano (app ou launcher), a tela está ligada e desbloqueada.
                 if (!screenOn) screenOn = true;
-                if (unlocked && usageStart < 0) usageStart = t;
+                if (!unlocked) unlocked = true;
+                if (usageStart < 0) usageStart = t;
                 seen.add(pkg);
             } else if (type == ACTIVITY_PAUSED || type == ACTIVITY_STOPPED || type == ACTIVITY_DESTROYED) {
                 String cls = String.valueOf(e.getClassName());
@@ -230,7 +231,7 @@ public final class UsageCalculator {
             } else if (type == SCREEN_INTERACTIVE) {
                 if (!screenOn) screenOnCount++;
                 screenOn = true;
-                if (!hasLockScreen && usageStart < 0) {
+                if ((!hasLockScreen || unlocked) && usageStart < 0) {
                     unlocked = true;
                     usageStart = t;
                 }
@@ -246,7 +247,7 @@ public final class UsageCalculator {
                     usageStart = -1;
                 }
                 screenOn = false;
-                if (hasLockScreen) unlocked = false;
+                if (type == DEVICE_SHUTDOWN && hasLockScreen) unlocked = false;
             } else if (type == KEYGUARD_SHOWN) {
                 hasLockScreen = true;
                 if (activePkg != null) {
@@ -385,9 +386,9 @@ public final class UsageCalculator {
             long daySum = sumValues(dayMap);
             summary.previousDaysMs[i] = daySum;
             summary.previousFullWeekMs += daySum;
+            mergeInto(previousApps, dayMap);
             if (i < summary.comparedDays) {
                 summary.previousComparedMs += daySum;
-                mergeInto(previousApps, dayMap);
             }
         }
 
@@ -426,29 +427,31 @@ public final class UsageCalculator {
         Map<String, Long> out = new HashMap<>();
         if (dayStart >= System.currentTimeMillis()) return out;
 
-        // Tenta primeiro pelos eventos detalhados (exatos na meia-noite local).
+        // Para os últimos 5 dias, os eventos detalhados são exatos na meia-noite local.
+        Map<String, Long> eventMap = new HashMap<>();
         DayUsage precise = compute(ctx, dayStart, dayEnd, false);
-        if (!precise.apps.isEmpty()) {
-            for (AppUsage a : precise.apps) out.put(a.packageName, a.timeMs);
-            return out;
+        for (AppUsage a : precise.apps) eventMap.put(a.packageName, a.timeMs);
+        if (offsetDays >= -5 && !eventMap.isEmpty()) {
+            return eventMap;
         }
 
-        // Fallback para dias > 7 dias atrás usando os buckets diários do Android.
+        // Para dias mais antigos (onde o Android pode ter podado parte dos eventos), usa os buckets diários.
         if (dailyBuckets != null) {
             for (UsageStats s : dailyBuckets) {
                 if (s == null) continue;
                 String pkg = s.getPackageName();
                 long fg = s.getTotalTimeInForeground();
                 if (fg < MIN_VISIBLE_MS || ignored.contains(pkg)) continue;
-                long first = s.getFirstTimeStamp();
-                long last = s.getLastTimeStamp();
-                long mid = (first > 0 && last >= first) ? ((first + last) / 2) : last;
-                if (mid >= dayStart && mid < dayEnd) {
-                    add(out, pkg, fg);
+                long lastUsed = s.getLastTimeUsed();
+                long ref = lastUsed > 0 ? lastUsed : s.getLastTimeStamp();
+                if (ref >= dayStart && ref < dayEnd) {
+                    Long prev = out.get(pkg);
+                    if (prev == null || fg > prev) out.put(pkg, fg);
                 }
             }
         }
-        return out;
+
+        return sumValues(out) >= sumValues(eventMap) ? out : eventMap;
     }
 
     private static long sumValues(Map<String, Long> map) {
