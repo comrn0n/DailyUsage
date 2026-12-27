@@ -28,6 +28,7 @@ public class LiveUpdateService extends Service {
 
     private HandlerThread thread;
     private Handler handler;
+    private long lastSyncedDayStart = -1;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() { refresh(); }
@@ -107,6 +108,12 @@ public class LiveUpdateService extends Service {
         }
 
         UsageCalculator.DayUsage day = WidgetUpdater.updateAll(this);
+
+        long todayStart = UsageCalculator.startOfDay(0);
+        if (lastSyncedDayStart != todayStart && UsageCalculator.hasPermission(this)) {
+            lastSyncedDayStart = todayStart;
+            UsageCalculator.computeDay(this, -1, false);
+        }
 
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         boolean interactive = power != null && power.isInteractive();

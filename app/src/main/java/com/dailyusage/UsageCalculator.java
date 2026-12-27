@@ -96,6 +96,12 @@ public final class UsageCalculator {
         public int previousFullWeekUnlocks;
         /** Quantidade de dias da semana anterior com eventos de desbloqueio disponíveis. */
         public int previousUnlockDays;
+        /** Quantidade de dias com dados diários disponíveis na semana selecionada e na anterior. */
+        public int currentActiveDays;
+        public int previousActiveDays;
+        /** Indica se o total semanal veio do bucket INTERVAL_WEEKLY do Android (sem detalhamento diário completo). */
+        public boolean currentFromWeeklyBucket;
+        public boolean previousFromWeeklyBucket;
         public final List<WeeklyAppUsage> apps = new ArrayList<>();
     }
 
@@ -141,7 +147,55 @@ public final class UsageCalculator {
     public static DayUsage computeDay(Context ctx, int offsetDays, boolean loadDetails) {
         long start = startOfDay(offsetDays);
         long end = startOfDay(offsetDays + 1);
-        return compute(ctx, start, end, loadDetails);
+        DayUsage result = compute(ctx, start, end, loadDetails);
+        if (offsetDays >= 0) return result;
+
+        if (result.totalMs > 0 || result.unlocks > 0) {
+            UsageHistory.saveFromDayUsage(ctx, start, result);
+        }
+
+        UsageHistory.SavedDay saved = UsageHistory.loadDay(ctx, start);
+        if (saved != null && saved.totalMs > result.totalMs) {
+            return buildDayUsageFromMap(ctx, saved.apps, saved.screenOnMs, Math.max(0, saved.unlocks), loadDetails);
+        }
+
+        if (result.totalMs == 0) {
+            UsageStatsManager usm = (UsageStatsManager) ctx.getSystemService(Context.USAGE_STATS_SERVICE);
+            if (usm != null) {
+                List<UsageStats> dailyBuckets = usm.queryUsageStats(
+                        UsageStatsManager.INTERVAL_DAILY, start - 86400_000L, end + 86400_000L);
+                Map<String, Long> bucketMap = extractDailyBucketApps(dailyBuckets, start, end, ignoredPackages(ctx));
+                long sum = sumValues(bucketMap);
+                if (sum > 0) {
+                    UsageHistory.saveDayIfBetter(ctx, start, sum, sum, -1, bucketMap);
+                    return buildDayUsageFromMap(ctx, bucketMap, sum, 0, loadDetails);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static DayUsage buildDayUsageFromMap(
+            Context ctx, Map<String, Long> appsMap, long screenOnMs, int unlocks, boolean loadDetails) {
+        DayUsage out = new DayUsage();
+        out.unlocks = Math.max(0, unlocks);
+        PackageManager pm = ctx.getPackageManager();
+        for (Map.Entry<String, Long> entry : appsMap.entrySet()) {
+            long ms = entry.getValue();
+            if (ms < MIN_VISIBLE_MS) continue;
+            AppUsage app = new AppUsage(entry.getKey(), ms);
+            if (loadDetails) {
+                app.label = labelOf(pm, entry.getKey());
+                try { app.icon = pm.getApplicationIcon(entry.getKey()); } catch (PackageManager.NameNotFoundException ignoredEx) { app.icon = null; }
+            }
+            out.apps.add(app);
+            out.totalMs += ms;
+        }
+        Collections.sort(out.apps, new Comparator<AppUsage>() {
+            @Override public int compare(AppUsage a, AppUsage b) { return Long.compare(b.timeMs, a.timeMs); }
+        });
+        out.screenOnMs = Math.max(screenOnMs, out.totalMs);
+        return out;
     }
 
     public static DayUsage compute(Context ctx, long dayStart, long dayEnd, boolean loadDetails) {
@@ -376,11 +430,17 @@ public final class UsageCalculator {
         UsageStatsManager usm = (UsageStatsManager) ctx.getSystemService(Context.USAGE_STATS_SERVICE);
         Set<String> ignored = ignoredPackages(ctx);
 
-        // Pré-carrega buckets diários para cobrir dias mais antigos em que queryEvents já foi limpo.
-        long rangeStart = startOfDay(mondayOffsetDays - 7) - 86400_000L;
-        long rangeEnd = Math.min(now, startOfDay(mondayOffsetDays + 7)) + 86400_000L;
+        // Pré-carrega buckets diários e semanais para cobrir dias/semanas em que queryEvents já foi limpo.
+        long prevWeekStart = startOfDay(mondayOffsetDays - 7);
+        long curWeekStart = summary.weekStartMs;
+        long curWeekEnd = startOfDay(mondayOffsetDays + 7);
+        long rangeStart = prevWeekStart - 86400_000L;
+        long rangeEnd = Math.min(now, curWeekEnd) + 86400_000L;
         List<UsageStats> dailyBuckets = (usm != null && rangeEnd > rangeStart)
                 ? usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, rangeStart, rangeEnd)
+                : null;
+        List<UsageStats> weeklyBuckets = (usm != null && rangeEnd > rangeStart)
+                ? usm.queryUsageStats(UsageStatsManager.INTERVAL_WEEKLY, rangeStart, rangeEnd)
                 : null;
 
         Map<String, Long> currentApps = new HashMap<>();
@@ -394,6 +454,7 @@ public final class UsageCalculator {
             long daySum = sumValues(dayMap);
             summary.previousDaysMs[i] = daySum;
             summary.previousFullWeekMs += daySum;
+            if (daySum > 0) summary.previousActiveDays++;
             if (dayUnlocks[0] >= 0) {
                 summary.previousUnlocks[i] = dayUnlocks[0];
                 summary.previousFullWeekUnlocks += dayUnlocks[0];
@@ -405,6 +466,21 @@ public final class UsageCalculator {
             }
         }
 
+        // Fallback via INTERVAL_WEEKLY caso o Android já tenha podado os arquivos diários da semana anterior.
+        if (weeklyBuckets != null) {
+            Map<String, Long> prevWeeklyMap = extractWeeklyBucketApps(weeklyBuckets, prevWeekStart, curWeekStart, ignored);
+            long prevWeeklySum = sumValues(prevWeeklyMap);
+            if (prevWeeklySum > summary.previousFullWeekMs) {
+                summary.previousFullWeekMs = prevWeeklySum;
+                summary.previousFromWeeklyBucket = true;
+                previousApps.clear();
+                previousApps.putAll(prevWeeklyMap);
+                if (summary.weekOffset < 0) {
+                    summary.previousComparedMs = prevWeeklySum;
+                }
+            }
+        }
+
         // Semana selecionada (Seg..Hoje se weekOffset == 0, ou Seg..Dom se semana fechada)
         for (int i = 0; i < summary.comparedDays; i++) {
             int dayOff = mondayOffsetDays + i;
@@ -413,11 +489,23 @@ public final class UsageCalculator {
             long daySum = sumValues(dayMap);
             summary.currentDaysMs[i] = daySum;
             summary.currentComparedMs += daySum;
+            if (daySum > 0) summary.currentActiveDays++;
             if (dayUnlocks[0] >= 0) {
                 summary.currentUnlocks[i] = dayUnlocks[0];
                 summary.currentComparedUnlocks += dayUnlocks[0];
             }
             mergeInto(currentApps, dayMap);
+        }
+
+        if (weekOffset < 0 && weeklyBuckets != null) {
+            Map<String, Long> curWeeklyMap = extractWeeklyBucketApps(weeklyBuckets, curWeekStart, curWeekEnd, ignored);
+            long curWeeklySum = sumValues(curWeeklyMap);
+            if (curWeeklySum > summary.currentComparedMs) {
+                summary.currentComparedMs = curWeeklySum;
+                summary.currentFromWeeklyBucket = true;
+                currentApps.clear();
+                currentApps.putAll(curWeeklyMap);
+            }
         }
 
         PackageManager pm = ctx.getPackageManager();
@@ -442,38 +530,98 @@ public final class UsageCalculator {
     private static Map<String, Long> computeDayAppTotals(Context ctx, int offsetDays, Set<String> ignored, List<UsageStats> dailyBuckets, int[] outUnlocks) {
         long dayStart = startOfDay(offsetDays);
         long dayEnd = startOfDay(offsetDays + 1);
-        Map<String, Long> out = new HashMap<>();
+        long now = System.currentTimeMillis();
         outUnlocks[0] = -1;
-        if (dayStart >= System.currentTimeMillis()) return out;
+        if (dayStart >= now) return new HashMap<>();
 
-        // Para os últimos 5 dias, os eventos detalhados são exatos na meia-noite local.
+        // 1. Eventos detalhados (exatos na meia-noite local e com contagem de desbloqueios).
         Map<String, Long> eventMap = new HashMap<>();
         DayUsage precise = compute(ctx, dayStart, dayEnd, false);
         for (AppUsage a : precise.apps) eventMap.put(a.packageName, a.timeMs);
+        long eventSum = sumValues(eventMap);
         if (precise.unlocks > 0 || !precise.apps.isEmpty()) {
             outUnlocks[0] = precise.unlocks;
+        }
+        boolean completedPastDay = dayEnd <= now;
+        if (completedPastDay && (eventSum > 0 || precise.unlocks > 0)) {
+            UsageHistory.saveDayIfBetter(ctx, dayStart, eventSum, precise.screenOnMs, precise.unlocks, eventMap);
         }
         if (offsetDays >= -5 && !eventMap.isEmpty()) {
             return eventMap;
         }
 
-        // Para dias mais antigos (onde o Android pode ter podado parte dos eventos), usa os buckets diários.
-        if (dailyBuckets != null) {
-            for (UsageStats s : dailyBuckets) {
-                if (s == null) continue;
-                String pkg = s.getPackageName();
-                long fg = s.getTotalTimeInForeground();
-                if (fg < MIN_VISIBLE_MS || ignored.contains(pkg)) continue;
-                long lastUsed = s.getLastTimeUsed();
-                long ref = lastUsed > 0 ? lastUsed : s.getLastTimeStamp();
-                if (ref >= dayStart && ref < dayEnd) {
-                    Long prev = out.get(pkg);
-                    if (prev == null || fg > prev) out.put(pkg, fg);
-                }
-            }
+        // 2. Histórico salvo localmente pelo app (preserva dias antigos após a poda do Android).
+        UsageHistory.SavedDay saved = completedPastDay ? UsageHistory.loadDay(ctx, dayStart) : null;
+        if (saved != null && saved.totalMs >= eventSum) {
+            if (saved.unlocks >= 0) outUnlocks[0] = saved.unlocks;
+            return saved.apps;
         }
 
-        return sumValues(out) >= sumValues(eventMap) ? out : eventMap;
+        // 3. Fallback nos buckets diários do sistema (quando ainda não foram podados).
+        Map<String, Long> bucketMap = extractDailyBucketApps(dailyBuckets, dayStart, dayEnd, ignored);
+        long bucketSum = sumValues(bucketMap);
+        if (bucketSum > eventSum) {
+            if (completedPastDay) {
+                UsageHistory.saveDayIfBetter(ctx, dayStart, bucketSum, bucketSum, -1, bucketMap);
+            }
+            return bucketMap;
+        }
+
+        return eventMap;
+    }
+
+    private static Map<String, Long> extractDailyBucketApps(
+            List<UsageStats> dailyBuckets, long dayStart, long dayEnd, Set<String> ignored) {
+        Map<String, Long> out = new HashMap<>();
+        if (dailyBuckets == null) return out;
+        for (UsageStats s : dailyBuckets) {
+            if (s == null) continue;
+            String pkg = s.getPackageName();
+            long fg = s.getTotalTimeInForeground();
+            if (fg < MIN_VISIBLE_MS || ignored.contains(pkg)) continue;
+            long bStart = s.getFirstTimeStamp();
+            long bEnd = s.getLastTimeStamp();
+            long ref;
+            if (bStart > 0 && bEnd > bStart && (bEnd - bStart) <= 36 * 3600_000L) {
+                ref = bStart + (bEnd - bStart) / 2;
+            } else {
+                long lastUsed = s.getLastTimeUsed();
+                ref = lastUsed > 0 ? lastUsed : bEnd;
+            }
+            if (ref >= dayStart && ref < dayEnd) {
+                Long prev = out.get(pkg);
+                if (prev == null || fg > prev) out.put(pkg, fg);
+            }
+        }
+        return out;
+    }
+
+    private static Map<String, Long> extractWeeklyBucketApps(
+            List<UsageStats> weeklyBuckets, long weekStart, long weekEnd, Set<String> ignored) {
+        Map<String, Long> out = new HashMap<>();
+        if (weeklyBuckets == null) return out;
+        for (UsageStats s : weeklyBuckets) {
+            if (s == null) continue;
+            String pkg = s.getPackageName();
+            long fg = s.getTotalTimeInForeground();
+            if (fg < MIN_VISIBLE_MS || ignored.contains(pkg)) continue;
+            long bStart = s.getFirstTimeStamp();
+            long bEnd = s.getLastTimeStamp();
+            long ref;
+            if (bStart > 0 && bEnd > bStart && (bEnd - bStart) <= 10 * 86400_000L) {
+                ref = bStart + (bEnd - bStart) / 2;
+            } else if (bStart > 0 && bEnd > bStart) {
+                continue;
+            } else {
+                long lastUsed = s.getLastTimeUsed();
+                ref = lastUsed > 0 ? lastUsed : bEnd;
+            }
+            if (ref >= weekStart && ref < weekEnd) {
+                Long prev = out.get(pkg);
+                if (prev == null || fg > prev) out.put(pkg, fg);
+            }
+        }
+        return out;
     }
 
     private static long sumValues(Map<String, Long> map) {

@@ -505,12 +505,19 @@ public class MainActivity extends Activity {
             weeklyPeriodSub.setText(R.string.weekly_period_full);
         }
 
-        long curDailyAvg = data.currentComparedMs / days;
-        long prevDailyAvg = data.previousFullWeekMs / 7;
+        int curAvgDiv = (data.weekOffset == 0)
+                ? days
+                : ((data.currentFromWeeklyBucket || data.currentActiveDays == 0) ? 7 : data.currentActiveDays);
+        int prevAvgDiv = (data.previousFromWeeklyBucket || data.previousActiveDays == 0)
+                ? 7
+                : data.previousActiveDays;
+
+        long curDailyAvg = data.currentComparedMs / Math.max(1, curAvgDiv);
+        long prevDailyAvg = data.previousFullWeekMs / Math.max(1, prevAvgDiv);
 
         weeklyCurTotal.setText(UsageCalculator.formatDuration(data.currentComparedMs));
         weeklyCurAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(curDailyAvg)));
-        weeklyCurUnlocks.setText(getString(R.string.weekly_unlocks_summary, data.currentComparedUnlocks, Math.round((float) data.currentComparedUnlocks / days)));
+        weeklyCurUnlocks.setText(getString(R.string.weekly_unlocks_summary, data.currentComparedUnlocks, Math.round((float) data.currentComparedUnlocks / Math.max(1, curAvgDiv))));
 
         weeklyPrevTotal.setText(UsageCalculator.formatDuration(data.previousFullWeekMs));
         weeklyPrevAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(prevDailyAvg)));
