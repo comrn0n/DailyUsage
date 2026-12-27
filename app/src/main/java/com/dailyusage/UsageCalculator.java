@@ -478,6 +478,11 @@ public final class UsageCalculator {
                 if (summary.weekOffset < 0) {
                     summary.previousComparedMs = prevWeeklySum;
                 }
+                // O bucket semanal não tem detalhe por dia. Como os eventos/buckets diários foram
+                // podados, distribui o total semanal nos dias que ficaram vazios para que os gráficos
+                // representem a semana anterior inteira (e não apenas os poucos dias recuperados).
+                fillWeekDays(summary.previousDaysMs, prevWeeklySum);
+                summary.previousActiveDays = 7;
             }
         }
 
@@ -505,6 +510,10 @@ public final class UsageCalculator {
                 summary.currentFromWeeklyBucket = true;
                 currentApps.clear();
                 currentApps.putAll(curWeeklyMap);
+                // Mesmo tratamento da semana anterior: quando só há o bucket semanal, preenche os
+                // dias vazios para que a semana selecionada (passada) apareça completa nos gráficos.
+                fillWeekDays(summary.currentDaysMs, curWeeklySum);
+                summary.currentActiveDays = 7;
             }
         }
 
@@ -632,6 +641,36 @@ public final class UsageCalculator {
 
     private static void mergeInto(Map<String, Long> target, Map<String, Long> src) {
         for (Map.Entry<String, Long> e : src.entrySet()) add(target, e.getKey(), e.getValue());
+    }
+
+    /**
+     * Completa os 7 dias da semana com o total do bucket INTERVAL_WEEKLY quando não há
+     * detalhamento diário disponível. Os dias que já possuem valor são preservados; a diferença
+     * entre o total semanal e o que foi recuperado é distribuída igualmente nos dias vazios.
+     * Assim a soma do array passa a refletir a semana inteira nos gráficos.
+     */
+    private static void fillWeekDays(long[] days, long weeklyTotal) {
+        long recovered = 0;
+        int missingDays = 0;
+        for (int i = 0; i < 7; i++) {
+            recovered += days[i];
+            if (days[i] <= 0) missingDays++;
+        }
+
+        long missing = weeklyTotal - recovered;
+        if (missing <= 0) return;
+
+        // Se todos os dias já tinham algum valor (bucket diário subestimou), distribui por todos.
+        int fillCount = missingDays > 0 ? missingDays : 7;
+        long share = missing / fillCount;
+        long remainder = missing % fillCount;
+        int filled = 0;
+        for (int i = 0; i < 7; i++) {
+            boolean target = missingDays > 0 ? days[i] <= 0 : true;
+            if (!target) continue;
+            days[i] += share + (filled < remainder ? 1 : 0);
+            filled++;
+        }
     }
 
     public static String formatDuration(long ms) {
