@@ -73,6 +73,9 @@
     <string name="weekly_same">Estável · mesmo ritmo da semana anterior</string>
     <string name="weekly_no_prev">Sem histórico da semana anterior ainda</string>
     <string name="chart_bars_title">Uso por dia (Seg a Dom)</string>
+    <string name="chart_unlocks_title">Desbloqueios por dia (Seg a Dom)</string>
+    <string name="weekly_unlocks_summary">%1$d desbloqueios (%2$d/dia)</string>
+    <string name="weekly_unlocks_unavailable">Desbloqueios indisponíveis</string>
     <string name="chart_trend_title">Ritmo acumulado na semana</string>
     <string name="chart_apps_title">Comparativo por aplicativo</string>
     <string name="chart_apps_sub">Barra superior: semana selecionada · Inferior: anterior</string>

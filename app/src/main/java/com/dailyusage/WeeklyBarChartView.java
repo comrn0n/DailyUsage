@@ -20,6 +20,7 @@ public class WeeklyBarChartView extends View {
     private final long[] current = new long[7];
     private final long[] previous = new long[7];
     private int comparedDays = 7;
+    private boolean countMode = false;
 
     private final Paint gridPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -67,8 +68,19 @@ public class WeeklyBarChartView extends View {
     }
 
     public void setData(long[] curDays, long[] prevDays, int activeDays) {
+        this.countMode = false;
         System.arraycopy(curDays, 0, current, 0, 7);
         System.arraycopy(prevDays, 0, previous, 0, 7);
+        this.comparedDays = Math.max(1, Math.min(7, activeDays));
+        invalidate();
+    }
+
+    public void setCountData(int[] curDays, int[] prevDays, int activeDays) {
+        this.countMode = true;
+        for (int i = 0; i < 7; i++) {
+            current[i] = curDays[i];
+            previous[i] = prevDays[i];
+        }
         this.comparedDays = Math.max(1, Math.min(7, activeDays));
         invalidate();
     }
@@ -90,7 +102,7 @@ public class WeeklyBarChartView extends View {
             }
             rawMax = Math.max(rawMax, previous[i]);
         }
-        long scaleMax = niceMaxMs(rawMax);
+        long scaleMax = countMode ? niceMaxCount(rawMax) : niceMaxMs(rawMax);
 
         float leftPad = 34f * d;
         float rightPad = 8f * d;
@@ -106,8 +118,8 @@ public class WeeklyBarChartView extends View {
             float ratio = step / 2f;
             float y = topPad + chartH * (1f - ratio);
             canvas.drawLine(leftPad, y, w - rightPad, y, gridPaint);
-            long valMs = Math.round(scaleMax * ratio);
-            canvas.drawText(shortAxisLabel(valMs), 0f, y + 3.5f * d, labelPaint);
+            long val = Math.round(scaleMax * ratio);
+            canvas.drawText(countMode ? String.valueOf(val) : shortAxisLabel(val), 0f, y + 3.5f * d, labelPaint);
         }
 
         // Linha tracejada da média da semana selecionada
@@ -147,6 +159,13 @@ public class WeeklyBarChartView extends View {
 
             canvas.drawText(DAYS[i], cx, h - 5f * d, labelPaint);
         }
+    }
+
+    static long niceMaxCount(long maxVal) {
+        if (maxVal <= 10) return 10;
+        long tens = (maxVal + 9) / 10;
+        if (tens % 2 != 0) tens++;
+        return tens * 10;
     }
 
     static long niceMaxMs(long maxMs) {

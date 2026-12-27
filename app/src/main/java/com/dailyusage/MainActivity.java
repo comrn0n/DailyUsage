@@ -62,9 +62,9 @@ public class MainActivity extends Activity {
 
     // Aba Semanal
     private TextView weekTitleText, weeklyPeriodSub, weeklyStatus;
-    private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyPrevTotal, weeklyPrevAvg, weeklyEmpty;
+    private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyCurUnlocks, weeklyPrevTotal, weeklyPrevAvg, weeklyPrevUnlocks, weeklyEmpty;
     private View prevWeekBtn, nextWeekBtn;
-    private WeeklyBarChartView barChart;
+    private WeeklyBarChartView barChart, unlocksChart;
     private WeeklyTrendChartView trendChart;
     private LinearLayout weeklyAppsContainer;
 
@@ -111,12 +111,15 @@ public class MainActivity extends Activity {
         weeklyCurLabel = findViewById(R.id.weekly_cur_label);
         weeklyCurTotal = findViewById(R.id.weekly_cur_total);
         weeklyCurAvg = findViewById(R.id.weekly_cur_avg);
+        weeklyCurUnlocks = findViewById(R.id.weekly_cur_unlocks);
         weeklyPrevTotal = findViewById(R.id.weekly_prev_total);
         weeklyPrevAvg = findViewById(R.id.weekly_prev_avg);
+        weeklyPrevUnlocks = findViewById(R.id.weekly_prev_unlocks);
         weeklyEmpty = findViewById(R.id.weekly_empty);
         prevWeekBtn = findViewById(R.id.prev_week);
         nextWeekBtn = findViewById(R.id.next_week);
         barChart = findViewById(R.id.chart_daily_bars);
+        unlocksChart = findViewById(R.id.chart_daily_unlocks);
         trendChart = findViewById(R.id.chart_weekly_trend);
         weeklyAppsContainer = findViewById(R.id.weekly_apps_container);
 
@@ -507,8 +510,15 @@ public class MainActivity extends Activity {
 
         weeklyCurTotal.setText(UsageCalculator.formatDuration(data.currentComparedMs));
         weeklyCurAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(curDailyAvg)));
+        weeklyCurUnlocks.setText(getString(R.string.weekly_unlocks_summary, data.currentComparedUnlocks, Math.round((float) data.currentComparedUnlocks / days)));
+
         weeklyPrevTotal.setText(UsageCalculator.formatDuration(data.previousFullWeekMs));
         weeklyPrevAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(prevDailyAvg)));
+        if (data.previousUnlockDays > 0) {
+            weeklyPrevUnlocks.setText(getString(R.string.weekly_unlocks_summary, data.previousFullWeekUnlocks, Math.round((float) data.previousFullWeekUnlocks / data.previousUnlockDays)));
+        } else {
+            weeklyPrevUnlocks.setText(R.string.weekly_unlocks_unavailable);
+        }
 
         long avgDiff = curDailyAvg - prevDailyAvg;
         if (data.previousFullWeekMs <= 0) {
@@ -528,6 +538,7 @@ public class MainActivity extends Activity {
         }
 
         barChart.setData(data.currentDaysMs, data.previousDaysMs, days);
+        unlocksChart.setCountData(data.currentUnlocks, data.previousUnlocks, days);
         trendChart.setData(data.currentDaysMs, data.previousDaysMs, days);
 
         weeklyAppsContainer.removeAllViews();

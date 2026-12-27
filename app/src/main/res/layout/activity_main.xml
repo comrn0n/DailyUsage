@@ -363,6 +363,14 @@
                                 android:layout_height="wrap_content"
                                 android:textColor="#CCFFFFFF"
                                 android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/weekly_cur_unlocks"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="#E6FFFFFF"
+                                android:textSize="11sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -395,6 +403,14 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:textColor="#CCFFFFFF"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/weekly_prev_unlocks"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:textColor="#E6FFFFFF"
                                 android:textSize="11sp" />
                         </LinearLayout>
                     </LinearLayout>
@@ -444,6 +460,53 @@
                         android:id="@+id/chart_daily_bars"
                         android:layout_width="match_parent"
                         android:layout_height="155dp"
+                        android:layout_marginTop="8dp" />
+                </LinearLayout>
+
+                <!-- Gráfico 2: Desbloqueios por dia -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/card_bg"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/chart_unlocks_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/legend_selected"
+                            android:textColor="@color/accent"
+                            android:textSize="11sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/legend_previous"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <com.dailyusage.WeeklyBarChartView
+                        android:id="@+id/chart_daily_unlocks"
+                        android:layout_width="match_parent"
+                        android:layout_height="145dp"
                         android:layout_marginTop="8dp" />
                 </LinearLayout>
 

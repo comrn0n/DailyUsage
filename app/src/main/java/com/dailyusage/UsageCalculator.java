@@ -83,12 +83,19 @@ public final class UsageCalculator {
         public final long[] currentDaysMs = new long[7];
         /** Uso em apps por dia da semana (0 = Seg .. 6 = Dom) na semana anterior. */
         public final long[] previousDaysMs = new long[7];
+        /** Desbloqueios por dia da semana (0 = Seg .. 6 = Dom). */
+        public final int[] currentUnlocks = new int[7];
+        public final int[] previousUnlocks = new int[7];
         /** Soma dos dias comparados (0..comparedDays-1) na semana selecionada. */
         public long currentComparedMs;
+        public int currentComparedUnlocks;
         /** Soma dos mesmos dias (0..comparedDays-1) na semana anterior. */
         public long previousComparedMs;
         /** Soma completa (Seg..Dom) da semana anterior. */
         public long previousFullWeekMs;
+        public int previousFullWeekUnlocks;
+        /** Quantidade de dias da semana anterior com eventos de desbloqueio disponíveis. */
+        public int previousUnlockDays;
         public final List<WeeklyAppUsage> apps = new ArrayList<>();
     }
 
@@ -382,10 +389,16 @@ public final class UsageCalculator {
         // Semana anterior (7 dias completos: Seg..Dom)
         for (int i = 0; i < 7; i++) {
             int dayOff = mondayOffsetDays - 7 + i;
-            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets);
+            int[] dayUnlocks = new int[1];
+            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets, dayUnlocks);
             long daySum = sumValues(dayMap);
             summary.previousDaysMs[i] = daySum;
             summary.previousFullWeekMs += daySum;
+            if (dayUnlocks[0] >= 0) {
+                summary.previousUnlocks[i] = dayUnlocks[0];
+                summary.previousFullWeekUnlocks += dayUnlocks[0];
+                summary.previousUnlockDays++;
+            }
             mergeInto(previousApps, dayMap);
             if (i < summary.comparedDays) {
                 summary.previousComparedMs += daySum;
@@ -395,10 +408,15 @@ public final class UsageCalculator {
         // Semana selecionada (Seg..Hoje se weekOffset == 0, ou Seg..Dom se semana fechada)
         for (int i = 0; i < summary.comparedDays; i++) {
             int dayOff = mondayOffsetDays + i;
-            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets);
+            int[] dayUnlocks = new int[1];
+            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets, dayUnlocks);
             long daySum = sumValues(dayMap);
             summary.currentDaysMs[i] = daySum;
             summary.currentComparedMs += daySum;
+            if (dayUnlocks[0] >= 0) {
+                summary.currentUnlocks[i] = dayUnlocks[0];
+                summary.currentComparedUnlocks += dayUnlocks[0];
+            }
             mergeInto(currentApps, dayMap);
         }
 
@@ -421,16 +439,20 @@ public final class UsageCalculator {
         return summary;
     }
 
-    private static Map<String, Long> computeDayAppTotals(Context ctx, int offsetDays, Set<String> ignored, List<UsageStats> dailyBuckets) {
+    private static Map<String, Long> computeDayAppTotals(Context ctx, int offsetDays, Set<String> ignored, List<UsageStats> dailyBuckets, int[] outUnlocks) {
         long dayStart = startOfDay(offsetDays);
         long dayEnd = startOfDay(offsetDays + 1);
         Map<String, Long> out = new HashMap<>();
+        outUnlocks[0] = -1;
         if (dayStart >= System.currentTimeMillis()) return out;
 
         // Para os últimos 5 dias, os eventos detalhados são exatos na meia-noite local.
         Map<String, Long> eventMap = new HashMap<>();
         DayUsage precise = compute(ctx, dayStart, dayEnd, false);
         for (AppUsage a : precise.apps) eventMap.put(a.packageName, a.timeMs);
+        if (precise.unlocks > 0 || !precise.apps.isEmpty()) {
+            outUnlocks[0] = precise.unlocks;
+        }
         if (offsetDays >= -5 && !eventMap.isEmpty()) {
             return eventMap;
         }
