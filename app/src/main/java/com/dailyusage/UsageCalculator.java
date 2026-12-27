@@ -418,6 +418,10 @@ public final class UsageCalculator {
      * com a semana imediatamente anterior, dia a dia e por aplicativo.
      */
     public static WeeklySummary computeWeekly(Context ctx, int weekOffset, boolean loadIcons) {
+        // Remove do histórico local os dias que já saíram da janela exibida (mantém apenas as
+        // semanas atual, anterior e a "anterior da anterior", que é usada na comparação).
+        UsageHistory.pruneObsolete(ctx);
+
         WeeklySummary summary = new WeeklySummary();
         summary.weekOffset = weekOffset;
 

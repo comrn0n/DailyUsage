@@ -21,7 +21,12 @@ final class UsageHistory {
 
     private static final String PREFS = "usage_history_v1";
     private static final String PREFIX = "d_";
-    private static final int MAX_STORED_DAYS = 200;
+    /**
+     * Semanas mantidas no histórico: a atual, a anterior e a "anterior da anterior"
+     * (usada como base de comparação da semana anterior). Dias mais antigos não aparecem
+     * mais na aba Semanal e podem ser removidos para não ocupar espaço desnecessário.
+     */
+    private static final int WEEKS_TO_KEEP = 3;
 
     static final class SavedDay {
         final long totalMs;
@@ -103,17 +108,35 @@ final class UsageHistory {
             obj.put("apps", appsObj);
 
             SharedPreferences.Editor ed = prefs.edit().putString(prefKey, obj.toString());
-            Map<String, ?> all = prefs.getAll();
-            if (all.size() > MAX_STORED_DAYS) {
-                String cutoff = PREFIX + dayKey(UsageCalculator.startOfDay(-MAX_STORED_DAYS));
-                for (String k : all.keySet()) {
-                    if (k.startsWith(PREFIX) && k.compareTo(cutoff) < 0) {
-                        ed.remove(k);
-                    }
-                }
-            }
             ed.apply();
         } catch (JSONException ignored) { }
+
+        pruneObsolete(ctx);
+    }
+
+    /**
+     * Remove os dias que já saíram da janela exibida na aba Semanal. Mantém apenas as
+     * {@link #WEEKS_TO_KEEP} semanas necessárias: a atual, a anterior e a "anterior da
+     * anterior" (usada como base de comparação da semana anterior). Dias mais antigos não
+     * são mais consultados em lugar nenhum e podem ser apagados para economizar espaço.
+     */
+    static synchronized void pruneObsolete(Context ctx) {
+        SharedPreferences prefs = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+
+        // A "anterior da anterior" começa (WEEKS_TO_KEEP - 1) semanas antes da segunda-feira atual.
+        long keepFromMs = UsageCalculator.startOfDay(
+                -UsageCalculator.mondayDayIndex(System.currentTimeMillis()) - (WEEKS_TO_KEEP - 1) * 7);
+        String cutoff = PREFIX + dayKey(keepFromMs);
+
+        SharedPreferences.Editor ed = prefs.edit();
+        boolean changed = false;
+        for (String key : prefs.getAll().keySet()) {
+            if (key.startsWith(PREFIX) && key.compareTo(cutoff) < 0) {
+                ed.remove(key);
+                changed = true;
+            }
+        }
+        if (changed) ed.apply();
     }
 
     static void saveFromDayUsage(Context ctx, long dayStartMs, UsageCalculator.DayUsage day) {

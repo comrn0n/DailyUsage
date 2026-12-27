@@ -29,7 +29,7 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private static final int MAX_DAYS_BACK = 6;
-    private static final int MAX_WEEKS_BACK = 2;
+    private static final int MAX_WEEKS_BACK = 1;
     private static final int REQ_NOTIF_PERMISSION = 100;
 
     private static final int TAB_DAILY = 0;
@@ -522,7 +522,7 @@ public class MainActivity extends Activity {
         weeklyPrevTotal.setText(UsageCalculator.formatDuration(data.previousFullWeekMs));
         weeklyPrevAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(prevDailyAvg)));
         if (data.previousUnlockDays > 0) {
-            weeklyPrevUnlocks.setText(getString(R.string.weekly_unlocks_summary, data.previousFullWeekUnlocks, Math.round((float) data.previousFullWeekUnlocks / data.previousUnlockDays)));
+            weeklyPrevUnlocks.setText(getString(R.string.weekly_unlocks_summary, data.previousFullWeekUnlocks, Math.round((float) data.previousFullWeekUnlocks / Math.max(1, prevAvgDiv))));
         } else {
             weeklyPrevUnlocks.setText(R.string.weekly_unlocks_unavailable);
         }
