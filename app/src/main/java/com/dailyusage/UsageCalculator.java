@@ -205,7 +205,9 @@ public final class UsageCalculator {
         if (end <= dayStart) return result;
 
         UsageStatsManager usm = (UsageStatsManager) ctx.getSystemService(Context.USAGE_STATS_SERVICE);
-        UsageEvents events = usm.queryEvents(dayStart, end);
+        // Consulta eventos desde 12h antes da meia-noite para saber o estado exato da tela em dayStart.
+        long preStart = dayStart - 12 * 3600_000L;
+        UsageEvents events = usm.queryEvents(preStart, end);
         if (events == null) return result;
 
         Map<String, Long> totals = new HashMap<>();
@@ -227,6 +229,7 @@ public final class UsageCalculator {
         int screenOnCount = 0;
         int keyguardShown = 0;
         int keyguardHidden = 0;
+        boolean crossedMidnight = false;
 
         UsageEvents.Event e = new UsageEvents.Event();
         while (events.hasNextEvent()) {
@@ -234,6 +237,63 @@ public final class UsageCalculator {
             int type = e.getEventType();
             long t = e.getTimeStamp();
             String pkg = e.getPackageName();
+
+            if (t < dayStart) {
+                // Antes da meia-noite: apenas acompanha o estado para saber se a tela estava ligada/desbloqueada em dayStart.
+                if (type == DEVICE_STARTUP) {
+                    activePkg = null;
+                    activeClass = null;
+                    screenOn = true;
+                    unlocked = !hasLockScreen;
+                } else if (type == ACTIVITY_RESUMED) {
+                    String cls = String.valueOf(e.getClassName());
+                    activePkg = pkg;
+                    activeClass = cls;
+                    screenOn = true;
+                    unlocked = true;
+                } else if (type == ACTIVITY_PAUSED || type == ACTIVITY_STOPPED || type == ACTIVITY_DESTROYED) {
+                    String cls = String.valueOf(e.getClassName());
+                    if (activePkg != null && activePkg.equals(pkg) && cls.equals(activeClass)) {
+                        activePkg = null;
+                        activeClass = null;
+                    }
+                } else if (type == SCREEN_INTERACTIVE) {
+                    screenOn = true;
+                    if (!hasLockScreen) unlocked = true;
+                } else if (type == SCREEN_NON_INTERACTIVE || type == DEVICE_SHUTDOWN) {
+                    activePkg = null;
+                    activeClass = null;
+                    screenOn = false;
+                    if (type == DEVICE_SHUTDOWN && hasLockScreen) unlocked = false;
+                } else if (type == KEYGUARD_SHOWN) {
+                    hasLockScreen = true;
+                    activePkg = null;
+                    activeClass = null;
+                    unlocked = false;
+                } else if (type == KEYGUARD_HIDDEN) {
+                    hasLockScreen = true;
+                    unlocked = true;
+                    screenOn = true;
+                }
+                continue;
+            }
+
+            if (!crossedMidnight) {
+                crossedMidnight = true;
+                if (screenOn && unlocked) {
+                    usageStart = dayStart;
+                    if (activePkg != null) {
+                        activeStart = dayStart;
+                        seen.add(activePkg);
+                    }
+                } else {
+                    usageStart = -1;
+                    activePkg = null;
+                    activeClass = null;
+                    screenOffSeen = true;
+                }
+                lastEventTime = dayStart;
+            }
 
             if (type == DEVICE_STARTUP) {
                 // Reinício do aparelho/container: fecha qualquer sessão anterior no último evento real.
@@ -283,11 +343,6 @@ public final class UsageCalculator {
                 } else if (type == ACTIVITY_PAUSED && !seen.contains(pkg) && !screenOffSeen && activePkg == null) {
                     // App já estava aberto antes da meia-noite.
                     add(totals, pkg, t - dayStart);
-                    if (usageStart < 0 && (!hasLockScreen || unlocked)) {
-                        screenOn = true;
-                        unlocked = true;
-                        usageStart = dayStart;
-                    }
                 }
                 seen.add(pkg);
             } else if (type == SCREEN_INTERACTIVE) {
@@ -331,6 +386,18 @@ public final class UsageCalculator {
                 keyguardHidden++;
             }
             lastEventTime = t;
+        }
+
+        if (!crossedMidnight) {
+            if (screenOn && unlocked) {
+                usageStart = dayStart;
+                if (activePkg != null) activeStart = dayStart;
+            } else {
+                usageStart = -1;
+                activePkg = null;
+                activeClass = null;
+            }
+            lastEventTime = dayStart;
         }
 
         boolean isToday = dayEnd > System.currentTimeMillis();
