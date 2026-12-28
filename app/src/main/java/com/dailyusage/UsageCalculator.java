@@ -527,11 +527,12 @@ public final class UsageCalculator {
         for (int i = 0; i < 7; i++) {
             int dayOff = mondayOffsetDays - 7 + i;
             int[] dayUnlocks = new int[1];
-            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets, dayUnlocks);
-            long daySum = sumValues(dayMap);
-            summary.previousDaysMs[i] = daySum;
-            summary.previousFullWeekMs += daySum;
-            if (daySum > 0) summary.previousActiveDays++;
+            long[] dayScreenMs = new long[1];
+            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets, dayUnlocks, dayScreenMs);
+            long dayTotal = dayScreenMs[0];
+            summary.previousDaysMs[i] = dayTotal;
+            summary.previousFullWeekMs += dayTotal;
+            if (dayTotal > 0) summary.previousActiveDays++;
             if (dayUnlocks[0] >= 0) {
                 summary.previousUnlocks[i] = dayUnlocks[0];
                 summary.previousFullWeekUnlocks += dayUnlocks[0];
@@ -539,7 +540,7 @@ public final class UsageCalculator {
             }
             mergeInto(previousApps, dayMap);
             if (i < summary.comparedDays) {
-                summary.previousComparedMs += daySum;
+                summary.previousComparedMs += dayTotal;
             }
         }
 
@@ -576,11 +577,12 @@ public final class UsageCalculator {
         for (int i = 0; i < summary.comparedDays; i++) {
             int dayOff = mondayOffsetDays + i;
             int[] dayUnlocks = new int[1];
-            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets, dayUnlocks);
-            long daySum = sumValues(dayMap);
-            summary.currentDaysMs[i] = daySum;
-            summary.currentComparedMs += daySum;
-            if (daySum > 0) summary.currentActiveDays++;
+            long[] dayScreenMs = new long[1];
+            Map<String, Long> dayMap = computeDayAppTotals(ctx, dayOff, ignored, dailyBuckets, dayUnlocks, dayScreenMs);
+            long dayTotal = dayScreenMs[0];
+            summary.currentDaysMs[i] = dayTotal;
+            summary.currentComparedMs += dayTotal;
+            if (dayTotal > 0) summary.currentActiveDays++;
             if (dayUnlocks[0] >= 0) {
                 summary.currentUnlocks[i] = dayUnlocks[0];
                 summary.currentComparedUnlocks += dayUnlocks[0];
@@ -631,46 +633,53 @@ public final class UsageCalculator {
         return summary;
     }
 
-    private static Map<String, Long> computeDayAppTotals(Context ctx, int offsetDays, Set<String> ignored, List<UsageStats> dailyBuckets, int[] outUnlocks) {
+    private static Map<String, Long> computeDayAppTotals(
+            Context ctx, int offsetDays, Set<String> ignored, List<UsageStats> dailyBuckets, int[] outUnlocks, long[] outScreenMs) {
         long dayStart = startOfDay(offsetDays);
         long dayEnd = startOfDay(offsetDays + 1);
         long now = System.currentTimeMillis();
         outUnlocks[0] = -1;
+        outScreenMs[0] = 0;
         if (dayStart >= now) return new HashMap<>();
 
-        // 1. Eventos detalhados (exatos na meia-noite local e com contagem de desbloqueios).
+        // 1. Eventos detalhados (exatos na meia-noite local, com tempo de tela ligada e desbloqueios).
         Map<String, Long> eventMap = new HashMap<>();
         DayUsage precise = compute(ctx, dayStart, dayEnd, false);
         for (AppUsage a : precise.apps) eventMap.put(a.packageName, a.timeMs);
         long eventSum = sumValues(eventMap);
-        if (precise.unlocks > 0 || !precise.apps.isEmpty()) {
+        long eventScreen = Math.max(precise.screenOnMs, eventSum);
+        if (precise.unlocks > 0 || !precise.apps.isEmpty() || eventScreen > 0) {
             outUnlocks[0] = precise.unlocks;
         }
         boolean completedPastDay = dayEnd <= now;
-        if (completedPastDay && (eventSum > 0 || precise.unlocks > 0)) {
-            UsageHistory.saveDayIfBetter(ctx, dayStart, eventSum, precise.screenOnMs, precise.unlocks, eventMap);
+        if (completedPastDay && (eventScreen > 0 || precise.unlocks > 0)) {
+            UsageHistory.saveDayIfBetter(ctx, dayStart, eventSum, eventScreen, precise.unlocks, eventMap);
         }
-        if (offsetDays >= -5 && !eventMap.isEmpty()) {
+        if (offsetDays >= -5 && eventScreen > 0) {
+            outScreenMs[0] = eventScreen;
             return eventMap;
         }
 
         // 2. Histórico salvo localmente pelo app (preserva dias antigos após a poda do Android).
         UsageHistory.SavedDay saved = completedPastDay ? UsageHistory.loadDay(ctx, dayStart) : null;
-        if (saved != null && saved.totalMs >= eventSum) {
+        if (saved != null && Math.max(saved.screenOnMs, saved.totalMs) >= eventScreen) {
             if (saved.unlocks >= 0) outUnlocks[0] = saved.unlocks;
+            outScreenMs[0] = Math.max(saved.screenOnMs, saved.totalMs);
             return saved.apps;
         }
 
         // 3. Fallback nos buckets diários do sistema (quando ainda não foram podados).
         Map<String, Long> bucketMap = extractDailyBucketApps(dailyBuckets, dayStart, dayEnd, ignored);
         long bucketSum = sumValues(bucketMap);
-        if (bucketSum > eventSum) {
+        if (bucketSum > eventScreen) {
             if (completedPastDay) {
                 UsageHistory.saveDayIfBetter(ctx, dayStart, bucketSum, bucketSum, -1, bucketMap);
             }
+            outScreenMs[0] = bucketSum;
             return bucketMap;
         }
 
+        outScreenMs[0] = eventScreen;
         return eventMap;
     }
 
