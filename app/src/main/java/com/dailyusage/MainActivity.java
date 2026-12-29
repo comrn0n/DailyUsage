@@ -33,6 +33,7 @@ import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
@@ -86,10 +87,13 @@ public class MainActivity extends Activity {
     private final AppAdapter adapter = new AppAdapter();
 
     // Aba Configuração
-    private LinearLayout themeGroup, langGroup, settingsFontGroup, settingsScaleGroup;
+    private LinearLayout themeGroup, langGroup, settingsFontGroup, settingsScaleGroup, settingsWidgetSizeGroup;
     private Switch switchNotifUpdate, switchNotifWeekly;
     private TextView settingsOpacityValue;
     private SeekBar settingsOpacitySeek;
+    private int selectedWidgetSize = 1; // 0=Pequeno, 1=Médio, 2=Grande
+    private AlertDialog onboardingDialog;
+    private boolean onboardingWaitingPerm = false;
     private ImageView previewBg, previewDot, previewIcUnlock, previewPillUnlocks;
     private ProgressBar previewBar;
     private TextView previewTitle, previewTotal, previewUnlocks, previewAppsLabel, previewApps, previewOutsideLabel, previewOutside;
@@ -268,6 +272,7 @@ public class MainActivity extends Activity {
             updateTabUi();
         } else {
             applyIncomingIntent(getIntent());
+            showOnboardingIfNeeded();
         }
         UpdateCheckReceiver.checkIfDueAsync(this);
     }
@@ -308,6 +313,13 @@ public class MainActivity extends Activity {
         if (granted) {
             maybeRequestNotificationPermission();
             WeeklyReportReceiver.scheduleNext(this);
+            if (onboardingWaitingPerm) {
+                onboardingWaitingPerm = false;
+                if (onboardingDialog != null && onboardingDialog.isShowing()) {
+                    onboardingDialog.dismiss();
+                }
+                showOnboardingWidgetStep();
+            }
         }
         refreshActiveTab();
     }
@@ -787,6 +799,7 @@ public class MainActivity extends Activity {
         switchNotifWeekly = findViewById(R.id.switch_notif_weekly);
         settingsFontGroup = findViewById(R.id.settings_font_group);
         settingsScaleGroup = findViewById(R.id.settings_scale_group);
+        settingsWidgetSizeGroup = findViewById(R.id.settings_widget_size_group);
         settingsOpacityValue = findViewById(R.id.settings_opacity_value);
         settingsOpacitySeek = findViewById(R.id.settings_opacity_seek);
 
@@ -828,6 +841,107 @@ public class MainActivity extends Activity {
                 applyWidgetPreview(true);
             }
         });
+        findViewById(R.id.settings_pin_widget_btn).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                requestPinSelectedWidget(selectedWidgetSize);
+            }
+        });
+    }
+
+    private void requestPinSelectedWidget(int sizeIndex) {
+        if (!WidgetUpdater.pinWidget(this, sizeIndex)) {
+            Toast.makeText(this, R.string.widget_pin_unsupported, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void showOnboardingIfNeeded() {
+        if (AppPrefs.isOnboardingDone(this)) return;
+        if (UsageCalculator.hasPermission(this)) {
+            showOnboardingWidgetStep();
+            return;
+        }
+        onboardingDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.onboarding_welcome_title)
+                .setMessage(R.string.onboarding_welcome_desc)
+                .setCancelable(false)
+                .setPositiveButton(R.string.grant, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        onboardingWaitingPerm = true;
+                        openUsageAccessSettings();
+                    }
+                })
+                .setNegativeButton(R.string.onboarding_skip, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        AppPrefs.setOnboardingDone(MainActivity.this, true);
+                    }
+                })
+                .show();
+    }
+
+    private void showOnboardingWidgetStep() {
+        if (isFinishing() || AppPrefs.isOnboardingDone(this)) return;
+        float d = getResources().getDisplayMetrics().density;
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(Math.round(22 * d), Math.round(12 * d), Math.round(22 * d), Math.round(4 * d));
+
+        TextView desc = new TextView(this);
+        desc.setText(R.string.onboarding_widget_desc);
+        desc.setTextColor(getColor(R.color.text_secondary));
+        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        box.addView(desc);
+
+        android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(this);
+        hsv.setHorizontalScrollBarEnabled(false);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = Math.round(14 * d);
+        hsv.setLayoutParams(rlp);
+
+        final LinearLayout chipsRow = new LinearLayout(this);
+        chipsRow.setOrientation(LinearLayout.HORIZONTAL);
+        hsv.addView(chipsRow);
+        box.addView(hsv);
+
+        final String[] sizeNames = getString(R.string.widget_size_names).split(",");
+        final int[] chosenSize = { selectedWidgetSize };
+        final Runnable[] rebuild = new Runnable[1];
+        rebuild[0] = new Runnable() {
+            @Override public void run() {
+                buildSettingsChips(chipsRow, sizeNames, chosenSize[0], new ChipClick() {
+                    @Override public void onClick(int index) {
+                        chosenSize[0] = index;
+                        selectedWidgetSize = index;
+                        rebuild[0].run();
+                    }
+                });
+            }
+        };
+        rebuild[0].run();
+
+        onboardingDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.onboarding_widget_title)
+                .setView(box)
+                .setCancelable(false)
+                .setPositiveButton(R.string.widget_pin_btn, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        AppPrefs.setOnboardingDone(MainActivity.this, true);
+                        requestPinSelectedWidget(chosenSize[0]);
+                    }
+                })
+                .setNeutralButton(R.string.onboarding_customize_first, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        AppPrefs.setOnboardingDone(MainActivity.this, true);
+                        switchTab(TAB_SETTINGS);
+                    }
+                })
+                .setNegativeButton(R.string.onboarding_later, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface dialog, int which) {
+                        AppPrefs.setOnboardingDone(MainActivity.this, true);
+                    }
+                })
+                .show();
     }
 
     private void refreshSettingsTab() {
@@ -904,6 +1018,14 @@ public class MainActivity extends Activity {
                 WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_TEXT_SCALE, index);
                 refreshSettingsTab();
                 applyWidgetPreview(true);
+            }
+        });
+
+        String[] sizeNames = getString(R.string.widget_size_names).split(",");
+        buildSettingsChips(settingsWidgetSizeGroup, sizeNames, selectedWidgetSize, new ChipClick() {
+            @Override public void onClick(int index) {
+                selectedWidgetSize = index;
+                refreshSettingsTab();
             }
         });
 

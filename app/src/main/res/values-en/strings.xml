@@ -50,6 +50,17 @@
     <string name="notif_updates_desc">Checks every 15 min without hitting GitHub limits</string>
     <string name="notif_weekly_title">Weekly summary</string>
     <string name="notif_weekly_desc">Every Monday at 8:00 AM</string>
+    <string name="widget_add_home_label">Add to home screen</string>
+    <string name="widget_size_names">Small 2×1,Medium 2×2,Large 4×2</string>
+    <string name="widget_pin_btn">Add to home screen</string>
+    <string name="widget_pin_unsupported">Your launcher does not support automatic pinning. Long-press the home screen &gt; Widgets &gt; Daily Usage.</string>
+    <string name="onboarding_welcome_title">Welcome to Daily Usage</string>
+    <string name="onboarding_welcome_desc">Track your real-time screen time, time outside apps, unlocks, and weekly charts — all stored locally on your device.\n\nTo get started, grant \"Usage access\" permission.</string>
+    <string name="onboarding_widget_title">Add widget to home screen</string>
+    <string name="onboarding_widget_desc">Pick a size to place the widget on your home screen. You can customize style and opacity anytime in Settings.</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_later">Not now</string>
+    <string name="onboarding_customize_first">Customize first</string>
     <string name="scale_names">Small,Medium,Large</string>
     <string name="days_short">Mon,Tue,Wed,Thu,Fri,Sat,Sun</string>
     <string name="periods_short">Night,Morning,Afternoon,Evening</string>

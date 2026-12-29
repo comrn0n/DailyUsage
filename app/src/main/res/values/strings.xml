@@ -50,6 +50,17 @@
     <string name="notif_updates_desc">Verifica a cada 15 min sem gastar limite do GitHub</string>
     <string name="notif_weekly_title">Resumo semanal</string>
     <string name="notif_weekly_desc">Notificação toda segunda-feira às 8h</string>
+    <string name="widget_add_home_label">Adicionar à tela inicial</string>
+    <string name="widget_size_names">Pequeno 2×1,Médio 2×2,Grande 4×2</string>
+    <string name="widget_pin_btn">Adicionar à tela inicial</string>
+    <string name="widget_pin_unsupported">Seu launcher não suporta fixar automaticamente. Segure na tela inicial &gt; Widgets &gt; Daily Usage.</string>
+    <string name="onboarding_welcome_title">Bem-vindo ao Daily Usage</string>
+    <string name="onboarding_welcome_desc">Acompanhe seu tempo de tela em tempo real, tempo fora de apps, desbloqueios e gráficos semanais — tudo salvo apenas no seu aparelho.\n\nPara começar, libere a permissão \"Acesso ao uso\".</string>
+    <string name="onboarding_widget_title">Coloque o widget na tela inicial</string>
+    <string name="onboarding_widget_desc">Escolha um tamanho para já posicionar o widget na tela inicial. Você pode personalizar estilo e opacidade na aba Configuração.</string>
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_later">Agora não</string>
+    <string name="onboarding_customize_first">Personalizar antes</string>
     <string name="scale_names">Pequeno,Médio,Grande</string>
     <string name="days_short">Seg,Ter,Qua,Qui,Sex,Sáb,Dom</string>
     <string name="periods_short">Madrug.,Manhã,Tarde,Noite</string>

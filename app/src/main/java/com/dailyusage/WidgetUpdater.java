@@ -26,6 +26,18 @@ final class WidgetUpdater {
         return false;
     }
 
+    /** Solicita ao launcher que adicione o widget escolhido (0=2x1, 1=2x2, 2=4x2) à tela inicial. */
+    static boolean pinWidget(Context context, int sizeIndex) {
+        if (sizeIndex < 0 || sizeIndex >= PROVIDERS.length) sizeIndex = 1;
+        AppWidgetManager manager = AppWidgetManager.getInstance(context);
+        if (manager == null || !manager.isRequestPinAppWidgetSupported()) return false;
+        try {
+            return manager.requestPinAppWidget(new ComponentName(context, PROVIDERS[sizeIndex]), null, null);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** Recalcula o dia atual e atualiza os widgets. Retorna null se não houver permissão. */
     static synchronized UsageCalculator.DayUsage updateAll(Context context) {
         if (!hasWidgets(context)) return null;
