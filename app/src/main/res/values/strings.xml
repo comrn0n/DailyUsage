@@ -58,6 +58,10 @@
     <string name="about_description">Acompanhe o tempo de tela diário, o tempo fora de apps, os desbloqueios e a evolução semanal com gráficos e widgets em tempo real.</string>
     <string name="about_privacy">Todos os dados de uso ficam armazenados apenas no seu aparelho. A conexão com a internet é usada somente quando você busca atualizações no GitHub.</string>
     <string name="about_repo_btn">Ver no GitHub</string>
+    <string name="about_support_title">☕ Pague um cafezinho</string>
+    <string name="about_support_desc">O Daily Usage é gratuito, sem anúncios e feito de forma independente. Se ele te ajuda no dia a dia, você pode apoiar o projeto.</string>
+    <string name="about_support_btn">Pagar um cafezinho</string>
+    <string name="about_support_soon">Em breve! A página de apoio ainda está sendo configurada.</string>
     <string name="update_title">Atualizações do app</string>
     <string name="update_current">Versão instalada: v%1$s</string>
     <string name="update_idle">Toque abaixo para verificar se há uma versão mais nova no GitHub.</string>

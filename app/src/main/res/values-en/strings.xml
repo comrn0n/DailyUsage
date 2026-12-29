@@ -58,6 +58,10 @@
     <string name="about_description">Track daily screen time, time outside apps, unlocks, and weekly trends with charts and real-time widgets.</string>
     <string name="about_privacy">All usage data is stored locally on your device. Internet access is only used when checking for updates on GitHub.</string>
     <string name="about_repo_btn">View on GitHub</string>
+    <string name="about_support_title">☕ Buy me a coffee</string>
+    <string name="about_support_desc">Daily Usage is free, ad-free, and independently built. If it helps you every day, you can support the project.</string>
+    <string name="about_support_btn">Buy a coffee</string>
+    <string name="about_support_soon">Coming soon! The support link is still being set up.</string>
     <string name="update_title">App updates</string>
     <string name="update_current">Installed version: v%1$s</string>
     <string name="update_idle">Tap below to check GitHub for a newer version.</string>

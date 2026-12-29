@@ -1,7 +1,9 @@
 package com.dailyusage;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -44,6 +46,9 @@ public class MainActivity extends Activity {
     private static final int MAX_DAYS_BACK = 6;
     private static final int MAX_WEEKS_BACK = 1;
     private static final int REQ_NOTIF_PERMISSION = 100;
+    private static final String REPO_URL = "https://github.com/comrn0n/DailyUsage";
+    // Cole aqui o link da sua plataforma de doação (Pix, Ko-fi, Buy Me a Coffee, etc.) quando configurar.
+    private static final String DONATION_URL = "";
 
     private static final int TAB_DAILY = 0;
     private static final int TAB_WEEKLY = 1;
@@ -198,8 +203,28 @@ public class MainActivity extends Activity {
         });
         findViewById(R.id.about_repo_btn).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/comrn0n/DailyUsage"));
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL));
                 try { startActivity(i); } catch (Exception ignored) { }
+            }
+        });
+        findViewById(R.id.about_coffee_btn).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!DONATION_URL.isEmpty()) {
+                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(DONATION_URL));
+                    try { startActivity(i); } catch (Exception ignored) { }
+                    return;
+                }
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle(R.string.about_support_title)
+                        .setMessage(R.string.about_support_soon)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .setNeutralButton(R.string.about_repo_btn, new DialogInterface.OnClickListener() {
+                            @Override public void onClick(DialogInterface dialog, int which) {
+                                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL));
+                                try { startActivity(i); } catch (Exception ignored) { }
+                            }
+                        })
+                        .show();
             }
         });
         checkUpdateBtn.setOnClickListener(new View.OnClickListener() {

@@ -58,6 +58,10 @@
     <string name="about_description">Controla tu tiempo de pantalla diario, tiempo fuera de apps, desbloqueos y evolución semanal con gráficos y widgets.</string>
     <string name="about_privacy">Todos los datos se guardan solo en tu dispositivo. Internet se usa únicamente para buscar actualizaciones en GitHub.</string>
     <string name="about_repo_btn">Ver en GitHub</string>
+    <string name="about_support_title">☕ Invítame un café</string>
+    <string name="about_support_desc">Daily Usage es gratis, sin anuncios e independiente. Si te ayuda en tu día a día, puedes apoyar el proyecto.</string>
+    <string name="about_support_btn">Invitar un café</string>
+    <string name="about_support_soon">¡Próximamente! El enlace de apoyo aún se está configurando.</string>
     <string name="update_title">Actualizaciones</string>
     <string name="update_current">Versión instalada: v%1$s</string>
     <string name="update_idle">Toca abajo para buscar una versión más nueva en GitHub.</string>

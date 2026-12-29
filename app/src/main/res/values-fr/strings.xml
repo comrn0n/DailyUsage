@@ -58,6 +58,10 @@
     <string name="about_description">Suivez votre temps d\'écran quotidien, le temps hors apps, les déverrouillages et la tendance hebdomadaire avec graphiques et widgets.</string>
     <string name="about_privacy">Toutes les données restent sur votre appareil. Internet est uniquement utilisé pour vérifier les mises à jour sur GitHub.</string>
     <string name="about_repo_btn">Voir sur GitHub</string>
+    <string name="about_support_title">☕ Offrez-moi un café</string>
+    <string name="about_support_desc">Daily Usage est gratuit, sans pub et indépendant. S\'il vous aide au quotidien, vous pouvez soutenir le projet.</string>
+    <string name="about_support_btn">Offrir un café</string>
+    <string name="about_support_soon">Bientôt disponible ! Le lien de soutien est en cours de configuration.</string>
     <string name="update_title">Mises à jour</string>
     <string name="update_current">Version installée : v%1$s</string>
     <string name="update_idle">Touchez ci-dessous pour vérifier les mises à jour sur GitHub.</string>
