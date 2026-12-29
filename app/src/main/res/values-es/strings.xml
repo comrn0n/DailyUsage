@@ -44,7 +44,12 @@
     <string name="theme_dark">Oscuro</string>
     <string name="settings_lang_label">Idioma</string>
     <string name="lang_auto">Automático</string>
-    <string name="font_names">Predeterminado,Fina,Negrita,Condensada,Serifa,Mono</string>
+    <string name="font_names">Predeterminado,Fina,Negrita,Cursiva,Serifa,Mono</string>
+    <string name="settings_notifications">Notificaciones</string>
+    <string name="notif_updates_title">Actualizaciones</string>
+    <string name="notif_updates_desc">Comprueba cada 15 min sin agotar el límite de GitHub</string>
+    <string name="notif_weekly_title">Resumen semanal</string>
+    <string name="notif_weekly_desc">Todos los lunes a las 8:00</string>
     <string name="scale_names">Pequeño,Mediano,Grande</string>
     <string name="days_short">Lun,Mar,Mié,Jue,Vie,Sáb,Dom</string>
     <string name="periods_short">Madrug.,Mañana,Tarde,Noche</string>

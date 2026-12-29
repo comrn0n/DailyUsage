@@ -23,11 +23,13 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import java.text.DateFormat;
@@ -80,6 +82,7 @@ public class MainActivity extends Activity {
 
     // Aba Configuração
     private LinearLayout themeGroup, langGroup, settingsFontGroup, settingsScaleGroup;
+    private Switch switchNotifUpdate, switchNotifWeekly;
     private TextView settingsOpacityValue;
     private SeekBar settingsOpacitySeek;
     private ImageView previewBg, previewDot, previewIcUnlock, previewPillUnlocks;
@@ -755,6 +758,8 @@ public class MainActivity extends Activity {
     private void initSettingsTab() {
         themeGroup = findViewById(R.id.theme_group);
         langGroup = findViewById(R.id.lang_group);
+        switchNotifUpdate = findViewById(R.id.switch_notif_update);
+        switchNotifWeekly = findViewById(R.id.switch_notif_weekly);
         settingsFontGroup = findViewById(R.id.settings_font_group);
         settingsScaleGroup = findViewById(R.id.settings_scale_group);
         settingsOpacityValue = findViewById(R.id.settings_opacity_value);
@@ -835,6 +840,25 @@ public class MainActivity extends Activity {
             }
         });
 
+        switchNotifUpdate.setOnCheckedChangeListener(null);
+        switchNotifUpdate.setChecked(AppPrefs.isUpdateNotifEnabled(this));
+        switchNotifUpdate.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                AppPrefs.setUpdateNotifEnabled(MainActivity.this, isChecked);
+                UpdateCheckReceiver.schedule(MainActivity.this);
+                if (isChecked) UpdateCheckReceiver.checkIfDueAsync(MainActivity.this);
+            }
+        });
+
+        switchNotifWeekly.setOnCheckedChangeListener(null);
+        switchNotifWeekly.setChecked(AppPrefs.isWeeklyNotifEnabled(this));
+        switchNotifWeekly.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                AppPrefs.setWeeklyNotifEnabled(MainActivity.this, isChecked);
+                WeeklyReportReceiver.scheduleNext(MainActivity.this);
+            }
+        });
+
         WidgetPrefs prefs = WidgetPrefs.load(this);
         int pct = Math.round(prefs.bgAlpha * 100f / 255f);
         settingsOpacitySeek.setProgress(pct);
@@ -911,6 +935,25 @@ public class MainActivity extends Activity {
     }
 
     private void applyWidgetPreview(boolean updateRemote) {
+        switchNotifUpdate.setOnCheckedChangeListener(null);
+        switchNotifUpdate.setChecked(AppPrefs.isUpdateNotifEnabled(this));
+        switchNotifUpdate.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                AppPrefs.setUpdateNotifEnabled(MainActivity.this, isChecked);
+                UpdateCheckReceiver.schedule(MainActivity.this);
+                if (isChecked) UpdateCheckReceiver.checkIfDueAsync(MainActivity.this);
+            }
+        });
+
+        switchNotifWeekly.setOnCheckedChangeListener(null);
+        switchNotifWeekly.setChecked(AppPrefs.isWeeklyNotifEnabled(this));
+        switchNotifWeekly.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                AppPrefs.setWeeklyNotifEnabled(MainActivity.this, isChecked);
+                WeeklyReportReceiver.scheduleNext(MainActivity.this);
+            }
+        });
+
         WidgetPrefs prefs = WidgetPrefs.load(this);
         int primary = getColor(R.color.widget_text_primary);
         int secondary = getColor(R.color.widget_text_secondary);

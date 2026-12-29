@@ -20,7 +20,7 @@ final class WidgetPrefs {
     static final int FONT_DEFAULT = 0;
     static final int FONT_LIGHT = 1;
     static final int FONT_BOLD = 2;
-    static final int FONT_CONDENSED = 3;
+    static final int FONT_ITALIC = 3;
     static final int FONT_SERIF = 4;
     static final int FONT_MONO = 5;
 
@@ -63,13 +63,13 @@ final class WidgetPrefs {
         int len = ss.length();
         switch (fontStyle) {
             case FONT_LIGHT:
-                ss.setSpan(new TypefaceSpan("sans-serif-light"), 0, len, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                ss.setSpan(new TypefaceSpan("sans-serif-thin"), 0, len, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 break;
             case FONT_BOLD:
                 ss.setSpan(new StyleSpan(Typeface.BOLD), 0, len, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 break;
-            case FONT_CONDENSED:
-                ss.setSpan(new TypefaceSpan("sans-serif-condensed"), 0, len, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            case FONT_ITALIC:
+                ss.setSpan(new StyleSpan(Typeface.ITALIC), 0, len, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 break;
             case FONT_SERIF:
                 ss.setSpan(new TypefaceSpan("serif"), 0, len, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -83,12 +83,21 @@ final class WidgetPrefs {
 
     Typeface previewTypeface() {
         switch (fontStyle) {
-            case FONT_LIGHT: return Typeface.create("sans-serif-light", Typeface.NORMAL);
-            case FONT_BOLD: return Typeface.create("sans-serif", Typeface.BOLD);
-            case FONT_CONDENSED: return Typeface.create("sans-serif-condensed", Typeface.NORMAL);
-            case FONT_SERIF: return Typeface.SERIF;
-            case FONT_MONO: return Typeface.MONOSPACE;
-            default: return Typeface.create("sans-serif-medium", Typeface.NORMAL);
+            case FONT_LIGHT:
+                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    return Typeface.create(Typeface.SANS_SERIF, 200, false);
+                }
+                return Typeface.create("sans-serif-thin", Typeface.NORMAL);
+            case FONT_BOLD:
+                return Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD);
+            case FONT_ITALIC:
+                return Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC);
+            case FONT_SERIF:
+                return Typeface.SERIF;
+            case FONT_MONO:
+                return Typeface.MONOSPACE;
+            default:
+                return Typeface.create("sans-serif-medium", Typeface.NORMAL);
         }
     }
 }

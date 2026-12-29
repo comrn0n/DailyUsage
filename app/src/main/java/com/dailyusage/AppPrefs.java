@@ -12,6 +12,8 @@ final class AppPrefs {
     private static final String PREFS = "app_settings";
     static final String KEY_THEME = "app_theme";
     static final String KEY_LANG = "app_lang";
+    static final String KEY_NOTIF_UPDATE = "notif_update";
+    static final String KEY_NOTIF_WEEKLY = "notif_weekly";
 
     static final int THEME_AUTO = 0;
     static final int THEME_LIGHT = 1;
@@ -20,6 +22,22 @@ final class AppPrefs {
     static final String LANG_AUTO = "auto";
 
     private AppPrefs() {}
+
+    static boolean isUpdateNotifEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_NOTIF_UPDATE, true);
+    }
+
+    static void setUpdateNotifEnabled(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_NOTIF_UPDATE, enabled).apply();
+    }
+
+    static boolean isWeeklyNotifEnabled(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_NOTIF_WEEKLY, true);
+    }
+
+    static void setWeeklyNotifEnabled(Context ctx, boolean enabled) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_NOTIF_WEEKLY, enabled).apply();
+    }
 
     static int getTheme(Context ctx) {
         return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_THEME, THEME_AUTO);

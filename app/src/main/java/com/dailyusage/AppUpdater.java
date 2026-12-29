@@ -46,15 +46,55 @@ final class AppUpdater {
     private AppUpdater() {}
 
     static ReleaseInfo fetchLatest() throws Exception {
+        return fetchLatest(null);
+    }
+
+    /**
+     * Consulta a última release usando ETag (If-None-Match) quando informado.
+     * Retorna null se o servidor responder 304 Not Modified (não consome o limite da API do GitHub).
+     */
+    static ReleaseInfo fetchLatestIfModified(Context ctx) throws Exception {
+        android.content.SharedPreferences prefs = ctx.getSharedPreferences("update_check", Context.MODE_PRIVATE);
+        String etag = prefs.getString("last_etag", null);
+        return fetchLatest(new EtagStore(prefs, etag));
+    }
+
+    private static final class EtagStore {
+        final android.content.SharedPreferences prefs;
+        final String etag;
+        EtagStore(android.content.SharedPreferences prefs, String etag) {
+            this.prefs = prefs;
+            this.etag = etag;
+        }
+    }
+
+    private static ReleaseInfo fetchLatest(EtagStore etagStore) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) new URL(LATEST_API).openConnection();
         conn.setRequestMethod("GET");
         conn.setConnectTimeout(12_000);
         conn.setReadTimeout(15_000);
         conn.setRequestProperty("Accept", "application/vnd.github+json");
         conn.setRequestProperty("User-Agent", "DailyUsage-Android");
+        if (etagStore != null && etagStore.etag != null && !etagStore.etag.isEmpty()) {
+            conn.setRequestProperty("If-None-Match", etagStore.etag);
+        }
 
         int code = conn.getResponseCode();
-        if (code != 200) throw new IOException("HTTP " + code);
+        if (code == 304) {
+            conn.disconnect();
+            return null;
+        }
+        if (code != 200) {
+            conn.disconnect();
+            throw new IOException("HTTP " + code);
+        }
+
+        if (etagStore != null) {
+            String newEtag = conn.getHeaderField("ETag");
+            if (newEtag != null && !newEtag.isEmpty()) {
+                etagStore.prefs.edit().putString("last_etag", newEtag).apply();
+            }
+        }
 
         StringBuilder sb = new StringBuilder();
         try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {

@@ -34,6 +34,7 @@ public class WeeklyReportReceiver extends BroadcastReceiver {
         if (!ACTION_WEEKLY_REPORT.equals(intent.getAction())) return;
         scheduleNext(context);
 
+        if (!AppPrefs.isWeeklyNotifEnabled(context)) return;
         if (!UsageCalculator.hasPermission(context)) return;
 
         // Evita disparo duplicado na mesma segunda-feira caso o horário seja reajustado.
@@ -61,6 +62,14 @@ public class WeeklyReportReceiver extends BroadcastReceiver {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
 
+        Intent i = new Intent(context, WeeklyReportReceiver.class).setAction(ACTION_WEEKLY_REPORT);
+        PendingIntent pi = PendingIntent.getBroadcast(
+                context, REQUEST_ALARM, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (!AppPrefs.isWeeklyNotifEnabled(context)) {
+            am.cancel(pi);
+            return;
+        }
+
         long now = System.currentTimeMillis();
         Calendar c = Calendar.getInstance();
         c.setTimeInMillis(now);
@@ -76,11 +85,6 @@ public class WeeklyReportReceiver extends BroadcastReceiver {
         }
         c.add(Calendar.DAY_OF_YEAR, daysUntilMonday);
 
-        Intent i = new Intent(context, WeeklyReportReceiver.class).setAction(ACTION_WEEKLY_REPORT);
-        PendingIntent pi = PendingIntent.getBroadcast(
-                context, REQUEST_ALARM, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-        // Janela curta (5 min) com RTC_WAKEUP: não exige permissão de alarme exato nem gasta bateria esperando.
         am.setWindow(AlarmManager.RTC_WAKEUP, c.getTimeInMillis(), 5 * 60 * 1000L, pi);
     }
 

@@ -44,7 +44,12 @@
     <string name="theme_dark">Dark</string>
     <string name="settings_lang_label">Language</string>
     <string name="lang_auto">Automatic</string>
-    <string name="font_names">Default,Light,Bold,Condensed,Serif,Mono</string>
+    <string name="font_names">Default,Thin,Bold,Italic,Serif,Mono</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="notif_updates_title">App updates</string>
+    <string name="notif_updates_desc">Checks every 15 min without hitting GitHub limits</string>
+    <string name="notif_weekly_title">Weekly summary</string>
+    <string name="notif_weekly_desc">Every Monday at 8:00 AM</string>
     <string name="scale_names">Small,Medium,Large</string>
     <string name="days_short">Mon,Tue,Wed,Thu,Fri,Sat,Sun</string>
     <string name="periods_short">Night,Morning,Afternoon,Evening</string>
