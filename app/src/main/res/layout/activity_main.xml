@@ -422,6 +422,15 @@
                                 android:textSize="11sp" />
                         </LinearLayout>
                     </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/weekly_prev_full_total"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="#CCFFFFFF"
+                        android:textSize="11.5sp"
+                        android:visibility="gone" />
                 </LinearLayout>
 
                 <!-- Gráfico 1: Barras agrupadas dia a dia -->

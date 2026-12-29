@@ -92,6 +92,8 @@ public final class UsageCalculator {
         public int currentComparedUnlocks;
         /** Soma dos mesmos dias (0..comparedDays-1) na semana anterior. */
         public long previousComparedMs;
+        public int previousComparedUnlocks;
+        public int previousComparedUnlockDays;
         /** Soma completa (Seg..Dom) da semana anterior. */
         public long previousFullWeekMs;
         public int previousFullWeekUnlocks;
@@ -541,6 +543,10 @@ public final class UsageCalculator {
             mergeInto(previousApps, dayMap);
             if (i < summary.comparedDays) {
                 summary.previousComparedMs += dayTotal;
+                if (dayUnlocks[0] >= 0) {
+                    summary.previousComparedUnlocks += dayUnlocks[0];
+                    summary.previousComparedUnlockDays++;
+                }
             }
         }
 
@@ -553,14 +559,18 @@ public final class UsageCalculator {
                 summary.previousFromWeeklyBucket = true;
                 previousApps.clear();
                 previousApps.putAll(prevWeeklyMap);
-                if (summary.weekOffset < 0) {
-                    summary.previousComparedMs = prevWeeklySum;
-                }
                 // O bucket semanal não tem detalhe por dia. Como os eventos/buckets diários foram
                 // podados, distribui o total semanal nos dias que ficaram vazios para que os gráficos
                 // representem a semana anterior inteira (e não apenas os poucos dias recuperados).
                 fillWeekDays(summary.previousDaysMs, prevWeeklySum);
                 summary.previousActiveDays = 7;
+                if (summary.weekOffset < 0) {
+                    summary.previousComparedMs = prevWeeklySum;
+                } else {
+                    long partialSum = 0;
+                    for (int i = 0; i < summary.comparedDays; i++) partialSum += summary.previousDaysMs[i];
+                    summary.previousComparedMs = partialSum;
+                }
             }
         }
 
@@ -571,6 +581,10 @@ public final class UsageCalculator {
             summary.previousFullWeekUnlocks = prevWeeklyUnlocks;
             fillWeekUnlocks(summary.previousUnlocks, prevWeeklyUnlocks);
             summary.previousUnlockDays = 7;
+            int partialUnlocks = 0;
+            for (int i = 0; i < summary.comparedDays; i++) partialUnlocks += summary.previousUnlocks[i];
+            summary.previousComparedUnlocks = partialUnlocks;
+            summary.previousComparedUnlockDays = summary.comparedDays;
         }
 
         // Semana selecionada (Seg..Hoje se weekOffset == 0, ou Seg..Dom se semana fechada)
@@ -852,7 +866,7 @@ public final class UsageCalculator {
     public static String formatDuration(long ms) {
         if (ms <= 0) return "0min";
         long minutes = ms / 60000;
-        if (minutes < 1) return "<1min";
+        if (minutes < 1) return "0min";
         long h = minutes / 60;
         long m = minutes % 60;
         if (h == 0) return m + "min";

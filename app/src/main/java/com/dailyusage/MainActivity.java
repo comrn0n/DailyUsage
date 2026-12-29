@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
 
     // Aba Semanal
     private TextView weekTitleText, weeklyPeriodSub, weeklyStatus;
-    private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyCurUnlocks, weeklyPrevTotal, weeklyPrevAvg, weeklyPrevUnlocks, weeklyEmpty;
+    private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyCurUnlocks, weeklyPrevTotal, weeklyPrevAvg, weeklyPrevUnlocks, weeklyPrevFullTotal, weeklyEmpty;
     private View prevWeekBtn, nextWeekBtn;
     private WeeklyBarChartView barChart, unlocksChart;
     private WeeklyTrendChartView trendChart;
@@ -115,6 +115,7 @@ public class MainActivity extends Activity {
         weeklyPrevTotal = findViewById(R.id.weekly_prev_total);
         weeklyPrevAvg = findViewById(R.id.weekly_prev_avg);
         weeklyPrevUnlocks = findViewById(R.id.weekly_prev_unlocks);
+        weeklyPrevFullTotal = findViewById(R.id.weekly_prev_full_total);
         weeklyEmpty = findViewById(R.id.weekly_empty);
         prevWeekBtn = findViewById(R.id.prev_week);
         nextWeekBtn = findViewById(R.id.next_week);
@@ -499,8 +500,11 @@ public class MainActivity extends Activity {
 
     private void renderWeekly(UsageCalculator.WeeklySummary data) {
         int days = Math.max(1, data.comparedDays);
-        if (data.weekOffset == 0 && days < 7) {
-            weeklyPeriodSub.setText(getString(R.string.weekly_period_partial, days));
+        boolean partialCurrentWeek = (data.weekOffset == 0 && days < 7);
+        if (partialCurrentWeek) {
+            String[] dayNames = { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
+            String periodRange = days == 1 ? "Seg" : ("Seg–" + dayNames[days - 1]);
+            weeklyPeriodSub.setText(getString(R.string.weekly_period_partial, periodRange));
         } else {
             weeklyPeriodSub.setText(R.string.weekly_period_full);
         }
@@ -508,27 +512,40 @@ public class MainActivity extends Activity {
         int curAvgDiv = (data.weekOffset == 0)
                 ? days
                 : ((data.currentFromWeeklyBucket || data.currentActiveDays == 0) ? 7 : data.currentActiveDays);
-        int prevAvgDiv = (data.previousFromWeeklyBucket || data.previousActiveDays == 0)
-                ? 7
-                : data.previousActiveDays;
+        int prevAvgDiv = partialCurrentWeek
+                ? days
+                : ((data.previousFromWeeklyBucket || data.previousActiveDays == 0) ? 7 : data.previousActiveDays);
 
         long curDailyAvg = data.currentComparedMs / Math.max(1, curAvgDiv);
-        long prevDailyAvg = data.previousFullWeekMs / Math.max(1, prevAvgDiv);
+        long prevRefTotal = partialCurrentWeek ? data.previousComparedMs : data.previousFullWeekMs;
+        long prevDailyAvg = prevRefTotal / Math.max(1, prevAvgDiv);
+        int prevRefUnlocks = partialCurrentWeek ? data.previousComparedUnlocks : data.previousFullWeekUnlocks;
+        int prevRefUnlockDays = partialCurrentWeek ? data.previousComparedUnlockDays : data.previousUnlockDays;
 
         weeklyCurTotal.setText(UsageCalculator.formatDuration(data.currentComparedMs));
         weeklyCurAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(curDailyAvg)));
         weeklyCurUnlocks.setText(getString(R.string.weekly_unlocks_summary, data.currentComparedUnlocks, Math.round((float) data.currentComparedUnlocks / Math.max(1, curAvgDiv))));
 
-        weeklyPrevTotal.setText(UsageCalculator.formatDuration(data.previousFullWeekMs));
+        weeklyPrevTotal.setText(UsageCalculator.formatDuration(prevRefTotal));
         weeklyPrevAvg.setText(getString(R.string.weekly_avg, UsageCalculator.formatDuration(prevDailyAvg)));
-        if (data.previousUnlockDays > 0) {
-            weeklyPrevUnlocks.setText(getString(R.string.weekly_unlocks_summary, data.previousFullWeekUnlocks, Math.round((float) data.previousFullWeekUnlocks / Math.max(1, prevAvgDiv))));
+        if (prevRefUnlockDays > 0) {
+            weeklyPrevUnlocks.setText(getString(R.string.weekly_unlocks_summary, prevRefUnlocks, Math.round((float) prevRefUnlocks / Math.max(1, prevAvgDiv))));
         } else {
             weeklyPrevUnlocks.setText(R.string.weekly_unlocks_unavailable);
         }
 
+        if (partialCurrentWeek && data.previousFullWeekMs > 0) {
+            weeklyPrevFullTotal.setVisibility(View.VISIBLE);
+            weeklyPrevFullTotal.setText(getString(
+                    R.string.weekly_prev_full_summary,
+                    UsageCalculator.formatDuration(data.previousFullWeekMs),
+                    UsageCalculator.formatDuration(data.previousFullWeekMs / 7)));
+        } else {
+            weeklyPrevFullTotal.setVisibility(View.GONE);
+        }
+
         long avgDiff = curDailyAvg - prevDailyAvg;
-        if (data.previousFullWeekMs <= 0) {
+        if (prevRefTotal <= 0) {
             weeklyStatus.setText(R.string.weekly_no_prev);
             weeklyStatus.setTextColor(Color.WHITE);
         } else if (avgDiff < -60_000L) {
