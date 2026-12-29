@@ -1,10 +1,13 @@
 package com.dailyusage;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,6 +15,8 @@ import android.provider.Settings;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,6 +27,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.text.DateFormat;
@@ -39,8 +45,12 @@ public class MainActivity extends Activity {
 
     private static final int TAB_DAILY = 0;
     private static final int TAB_WEEKLY = 1;
-    private static final int TAB_UPDATES = 2;
-    private static final int TAB_ABOUT = 3;
+    private static final int TAB_SETTINGS = 2;
+    private static final int TAB_UPDATES = 3;
+    private static final int TAB_ABOUT = 4;
+
+    private static final String[] LANG_CODES = { AppPrefs.LANG_AUTO, "pt", "en", "es", "fr" };
+    private static final String[] LANG_LABELS = { null, "Português", "English", "Español", "Français" };
 
     private int activeTab = TAB_DAILY;
     private int dayOffset = 0;
@@ -48,8 +58,8 @@ public class MainActivity extends Activity {
     private int dailyRequestId = 0;
     private int weeklyRequestId = 0;
 
-    private TextView tabDaily, tabWeekly, tabUpdates, tabAbout;
-    private View permissionCard, dailyContainer, weeklyContainer, updatesContainer, aboutContainer;
+    private TextView tabDaily, tabWeekly, tabSettings, tabUpdates, tabAbout;
+    private View permissionCard, dailyContainer, weeklyContainer, settingsContainer, updatesContainer, aboutContainer;
 
     // Aba Atualizações
     private TextView updateCurrentVersion, updateStatus, updateNotes;
@@ -60,11 +70,22 @@ public class MainActivity extends Activity {
     private boolean updateBusy = false;
 
     // Aba Diário
-    private TextView dateText, totalText, countText, emptyText, dailyFirstUnlock, dailyPeriodsLegend;
+    private TextView dateText, totalText, countText, emptyText, dailyFirstUnlock;
+    private final TextView[] periodLabels = new TextView[4];
+    private final TextView[] periodValues = new TextView[4];
     private View prevButton, nextButton, summaryCard, dailyPeriodsBox;
     private DayPeriodsBarView dailyPeriodsBar;
     private ListView list;
     private final AppAdapter adapter = new AppAdapter();
+
+    // Aba Configuração
+    private LinearLayout themeGroup, langGroup, settingsFontGroup, settingsScaleGroup;
+    private TextView settingsOpacityValue;
+    private SeekBar settingsOpacitySeek;
+    private ImageView previewBg, previewDot, previewIcUnlock, previewPillUnlocks;
+    private ProgressBar previewBar;
+    private TextView previewTitle, previewTotal, previewUnlocks, previewAppsLabel, previewApps, previewOutsideLabel, previewOutside;
+    private UsageCalculator.DayUsage lastSampleDay;
 
     // Aba Semanal
     private TextView weekTitleText, weeklyPeriodSub, weeklyStatus;
@@ -75,17 +96,32 @@ public class MainActivity extends Activity {
     private LinearLayout weeklyAppsContainer;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppPrefs.wrapContext(newBase));
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("active_tab", activeTab);
+        outState.putInt("day_offset", dayOffset);
+        outState.putInt("week_offset", weekOffset);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
         tabDaily = findViewById(R.id.tab_daily);
         tabWeekly = findViewById(R.id.tab_weekly);
+        tabSettings = findViewById(R.id.tab_settings);
         tabUpdates = findViewById(R.id.tab_updates);
         tabAbout = findViewById(R.id.tab_about);
         permissionCard = findViewById(R.id.permission_card);
         dailyContainer = findViewById(R.id.daily_container);
         weeklyContainer = findViewById(R.id.weekly_container);
+        settingsContainer = findViewById(R.id.settings_container);
         updatesContainer = findViewById(R.id.updates_container);
         aboutContainer = findViewById(R.id.about_container);
 
@@ -110,7 +146,14 @@ public class MainActivity extends Activity {
         dailyPeriodsBox = findViewById(R.id.daily_periods_box);
         dailyFirstUnlock = findViewById(R.id.daily_first_unlock);
         dailyPeriodsBar = findViewById(R.id.daily_periods_bar);
-        dailyPeriodsLegend = findViewById(R.id.daily_periods_legend);
+        periodLabels[0] = findViewById(R.id.period_label_0);
+        periodLabels[1] = findViewById(R.id.period_label_1);
+        periodLabels[2] = findViewById(R.id.period_label_2);
+        periodLabels[3] = findViewById(R.id.period_label_3);
+        periodValues[0] = findViewById(R.id.period_val_0);
+        periodValues[1] = findViewById(R.id.period_val_1);
+        periodValues[2] = findViewById(R.id.period_val_2);
+        periodValues[3] = findViewById(R.id.period_val_3);
         list = findViewById(R.id.app_list);
         list.setAdapter(adapter);
         list.setEmptyView(emptyText);
@@ -140,6 +183,9 @@ public class MainActivity extends Activity {
         });
         tabWeekly.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { switchTab(TAB_WEEKLY); }
+        });
+        tabSettings.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { switchTab(TAB_SETTINGS); }
         });
         tabUpdates.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { switchTab(TAB_UPDATES); }
@@ -177,9 +223,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.grant_button).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openUsageAccessSettings(); }
         });
-        findViewById(R.id.customize_btn).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, CustomizeActivity.class)); }
-        });
+        initSettingsTab();
         list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 UsageCalculator.AppUsage app = adapter.getItem(position);
@@ -189,7 +233,14 @@ public class MainActivity extends Activity {
 
         WeeklyReportReceiver.scheduleNext(this);
         UpdateCheckReceiver.schedule(this);
-        applyIncomingIntent(getIntent());
+        if (savedInstanceState != null) {
+            activeTab = savedInstanceState.getInt("active_tab", TAB_DAILY);
+            dayOffset = savedInstanceState.getInt("day_offset", 0);
+            weekOffset = savedInstanceState.getInt("week_offset", 0);
+            updateTabUi();
+        } else {
+            applyIncomingIntent(getIntent());
+        }
         UpdateCheckReceiver.checkIfDueAsync(this);
     }
 
@@ -250,7 +301,7 @@ public class MainActivity extends Activity {
     }
 
     private void updateTabUi() {
-        TextView[] tabs = { tabDaily, tabWeekly, tabUpdates, tabAbout };
+        TextView[] tabs = { tabDaily, tabWeekly, tabSettings, tabUpdates, tabAbout };
         for (int i = 0; i < tabs.length; i++) {
             if (i == activeTab) {
                 tabs[i].setBackgroundResource(R.drawable.tab_selected_bg);
@@ -263,17 +314,21 @@ public class MainActivity extends Activity {
     }
 
     private void refreshActiveTab() {
-        if (activeTab == TAB_UPDATES || activeTab == TAB_ABOUT) {
+        if (activeTab == TAB_SETTINGS || activeTab == TAB_UPDATES || activeTab == TAB_ABOUT) {
             permissionCard.setVisibility(View.GONE);
             dailyContainer.setVisibility(View.GONE);
             weeklyContainer.setVisibility(View.GONE);
+            settingsContainer.setVisibility(activeTab == TAB_SETTINGS ? View.VISIBLE : View.GONE);
             updatesContainer.setVisibility(activeTab == TAB_UPDATES ? View.VISIBLE : View.GONE);
             aboutContainer.setVisibility(activeTab == TAB_ABOUT ? View.VISIBLE : View.GONE);
-            if (activeTab == TAB_UPDATES && latestRelease == null && !updateBusy) {
+            if (activeTab == TAB_SETTINGS) {
+                refreshSettingsTab();
+            } else if (activeTab == TAB_UPDATES && latestRelease == null && !updateBusy) {
                 checkForUpdates();
             }
             return;
         }
+        settingsContainer.setVisibility(View.GONE);
         updatesContainer.setVisibility(View.GONE);
         aboutContainer.setVisibility(View.GONE);
         boolean granted = UsageCalculator.hasPermission(this);
@@ -436,6 +491,7 @@ public class MainActivity extends Activity {
             @Override public void run() {
                 final UsageCalculator.DayUsage day = UsageCalculator.computeDay(getApplicationContext(), offset, true);
                 if (offset == 0) {
+                    lastSampleDay = day;
                     WidgetUpdater.updateAll(getApplicationContext());
                     LiveUpdateService.start(getApplicationContext());
                 }
@@ -514,8 +570,8 @@ public class MainActivity extends Activity {
         int days = Math.max(1, data.comparedDays);
         boolean partialCurrentWeek = (data.weekOffset == 0 && days < 7);
         if (partialCurrentWeek) {
-            String[] dayNames = { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
-            String periodRange = days == 1 ? "Seg" : ("Seg–" + dayNames[days - 1]);
+            String[] dayNames = getDayShortNames();
+            String periodRange = days == 1 ? dayNames[0] : (dayNames[0] + "–" + dayNames[days - 1]);
             weeklyPeriodSub.setText(getString(R.string.weekly_period_partial, periodRange));
         } else {
             weeklyPeriodSub.setText(R.string.weekly_period_full);
@@ -632,15 +688,13 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void renderDailyPeriods(UsageCalculator.DayUsage day) {
-        long periodSum = 0;
-        for (long v : day.periodMs) periodSum += v;
-        if (day.firstUnlockMs <= 0 && periodSum <= 0) {
-            dailyPeriodsBox.setVisibility(View.GONE);
-            return;
-        }
-        dailyPeriodsBox.setVisibility(View.VISIBLE);
+    private String[] getDayShortNames() {
+        String[] arr = getString(R.string.days_short).split(",");
+        if (arr.length == 7) return arr;
+        return new String[]{ "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
+    }
 
+    private void renderDailyPeriods(UsageCalculator.DayUsage day) {
         if (day.firstUnlockMs > 0) {
             String hhmm = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(day.firstUnlockMs));
             dailyFirstUnlock.setText(getString(R.string.daily_first_unlock, hhmm));
@@ -649,29 +703,27 @@ public class MainActivity extends Activity {
             dailyFirstUnlock.setVisibility(View.GONE);
         }
 
-        if (periodSum > 0) {
-            dailyPeriodsBar.setVisibility(View.VISIBLE);
-            dailyPeriodsLegend.setVisibility(View.VISIBLE);
-            dailyPeriodsBar.setPeriods(day.periodMs);
+        long periodSum = 0;
+        for (long v : day.periodMs) periodSum += v;
+        if (periodSum <= 0) {
+            dailyPeriodsBox.setVisibility(View.GONE);
+            return;
+        }
+        dailyPeriodsBox.setVisibility(View.VISIBLE);
+        dailyPeriodsBar.setPeriods(day.periodMs);
 
-            String[] labels = { "Madrug.", "Manhã", "Tarde", "Noite" };
-            SpannableStringBuilder sb = new SpannableStringBuilder();
-            for (int i = 0; i < 4; i++) {
-                if (i > 0) sb.append("  ");
-                int dotStart = sb.length();
-                sb.append("●");
-                sb.setSpan(new ForegroundColorSpan(DayPeriodsBarView.COLORS[i]), dotStart, dotStart + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sb.append(" ").append(labels[i]).append(" ").append(UsageCalculator.formatDuration(day.periodMs[i]));
-            }
-            dailyPeriodsLegend.setText(sb);
-        } else {
-            dailyPeriodsBar.setVisibility(View.GONE);
-            dailyPeriodsLegend.setVisibility(View.GONE);
+        String[] names = getString(R.string.periods_short).split(",");
+        if (names.length < 4) names = new String[]{ "Madrug.", "Manhã", "Tarde", "Noite" };
+        for (int i = 0; i < 4; i++) {
+            SpannableStringBuilder sb = new SpannableStringBuilder("● " + names[i]);
+            sb.setSpan(new ForegroundColorSpan(DayPeriodsBarView.COLORS[i]), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            periodLabels[i].setText(sb);
+            periodValues[i].setText(UsageCalculator.formatDuration(day.periodMs[i]));
         }
     }
 
     private void renderWeeklyPeakMin(UsageCalculator.WeeklySummary data, int days) {
-        String[] dayNames = { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
+        String[] dayNames = getDayShortNames();
         int maxIdx = -1;
         int minIdx = -1;
         for (int i = 0; i < days && i < 7; i++) {
@@ -697,6 +749,211 @@ public class MainActivity extends Activity {
                     UsageCalculator.formatDuration(data.currentDaysMs[maxIdx]),
                     dayNames[minIdx],
                     UsageCalculator.formatDuration(data.currentDaysMs[minIdx])));
+        }
+    }
+
+    private void initSettingsTab() {
+        themeGroup = findViewById(R.id.theme_group);
+        langGroup = findViewById(R.id.lang_group);
+        settingsFontGroup = findViewById(R.id.settings_font_group);
+        settingsScaleGroup = findViewById(R.id.settings_scale_group);
+        settingsOpacityValue = findViewById(R.id.settings_opacity_value);
+        settingsOpacitySeek = findViewById(R.id.settings_opacity_seek);
+
+        View previewRoot = settingsContainer;
+        previewBg = previewRoot.findViewById(R.id.w_bg);
+        previewDot = previewRoot.findViewById(R.id.w_dot);
+        previewIcUnlock = previewRoot.findViewById(R.id.w_ic_unlock);
+        previewPillUnlocks = previewRoot.findViewById(R.id.w_pill_unlocks);
+        previewBar = previewRoot.findViewById(R.id.w_bar);
+        previewTitle = previewRoot.findViewById(R.id.w_title);
+        previewTotal = previewRoot.findViewById(R.id.w_total);
+        previewUnlocks = previewRoot.findViewById(R.id.w_unlocks);
+        previewAppsLabel = previewRoot.findViewById(R.id.w_apps_label);
+        previewApps = previewRoot.findViewById(R.id.w_apps);
+        previewOutsideLabel = previewRoot.findViewById(R.id.w_outside_label);
+        previewOutside = previewRoot.findViewById(R.id.w_outside);
+
+        settingsOpacitySeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                settingsOpacityValue.setText(progress + "%");
+                if (!fromUser) return;
+                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_BG_ALPHA, Math.round(progress * 255f / 100f));
+                applyWidgetPreview(false);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                new Thread(new Runnable() {
+                    @Override public void run() { WidgetUpdater.updateAll(getApplicationContext()); }
+                }).start();
+            }
+        });
+
+        findViewById(R.id.settings_reset_btn).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_BG_ALPHA, 240);
+                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_FONT, WidgetPrefs.FONT_DEFAULT);
+                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_TEXT_SCALE, WidgetPrefs.SCALE_MEDIUM);
+                refreshSettingsTab();
+                applyWidgetPreview(true);
+            }
+        });
+    }
+
+    private void refreshSettingsTab() {
+        String[] themeLabels = {
+                getString(R.string.theme_auto),
+                getString(R.string.theme_light),
+                getString(R.string.theme_dark)
+        };
+        int curTheme = AppPrefs.getTheme(this);
+        buildSettingsChips(themeGroup, themeLabels, curTheme, new ChipClick() {
+            @Override public void onClick(int index) {
+                if (index == AppPrefs.getTheme(MainActivity.this)) return;
+                AppPrefs.setTheme(MainActivity.this, index);
+                recreate();
+            }
+        });
+
+        String[] langNames = new String[LANG_LABELS.length];
+        langNames[0] = getString(R.string.lang_auto);
+        for (int i = 1; i < LANG_LABELS.length; i++) langNames[i] = LANG_LABELS[i];
+        String curLang = AppPrefs.getLanguage(this);
+        int curLangIdx = 0;
+        for (int i = 0; i < LANG_CODES.length; i++) {
+            if (LANG_CODES[i].equals(curLang)) { curLangIdx = i; break; }
+        }
+        buildSettingsChips(langGroup, langNames, curLangIdx, new ChipClick() {
+            @Override public void onClick(int index) {
+                String code = LANG_CODES[index];
+                if (code.equals(AppPrefs.getLanguage(MainActivity.this))) return;
+                AppPrefs.setLanguage(MainActivity.this, code);
+                new Thread(new Runnable() {
+                    @Override public void run() { WidgetUpdater.updateAll(getApplicationContext()); }
+                }).start();
+                recreate();
+            }
+        });
+
+        WidgetPrefs prefs = WidgetPrefs.load(this);
+        int pct = Math.round(prefs.bgAlpha * 100f / 255f);
+        settingsOpacitySeek.setProgress(pct);
+        settingsOpacityValue.setText(pct + "%");
+
+        String[] fontNames = getString(R.string.font_names).split(",");
+        buildSettingsChips(settingsFontGroup, fontNames, prefs.fontStyle, new ChipClick() {
+            @Override public void onClick(int index) {
+                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_FONT, index);
+                refreshSettingsTab();
+                applyWidgetPreview(true);
+            }
+        });
+
+        String[] scaleNames = getString(R.string.scale_names).split(",");
+        buildSettingsChips(settingsScaleGroup, scaleNames, prefs.textScale, new ChipClick() {
+            @Override public void onClick(int index) {
+                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_TEXT_SCALE, index);
+                refreshSettingsTab();
+                applyWidgetPreview(true);
+            }
+        });
+
+        applyWidgetPreview(false);
+        if (lastSampleDay == null && UsageCalculator.hasPermission(this)) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    lastSampleDay = UsageCalculator.computeDay(getApplicationContext(), 0, false);
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() { applyWidgetPreview(false); }
+                    });
+                }
+            }).start();
+        }
+    }
+
+    private interface ChipClick {
+        void onClick(int index);
+    }
+
+    private void buildSettingsChips(LinearLayout container, String[] labels, int selected, final ChipClick listener) {
+        container.removeAllViews();
+        float d = getResources().getDisplayMetrics().density;
+        int margin = Math.round(8 * d);
+        int padH = Math.round(13 * d);
+        int padV = Math.round(7 * d);
+        int radius = Math.round(16 * d);
+        int stroke = Math.max(1, Math.round(1 * d));
+
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            TextView chip = new TextView(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd(margin);
+            chip.setLayoutParams(lp);
+            chip.setText(labels[i]);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(padH, padV, padH, padV);
+
+            boolean isSelected = idx == selected;
+            GradientDrawable gd = new GradientDrawable();
+            gd.setCornerRadius(radius);
+            gd.setColor(isSelected ? getColor(R.color.accent) : getColor(R.color.card));
+            if (!isSelected) gd.setStroke(stroke, 0x33888888);
+            chip.setBackground(gd);
+            chip.setTextColor(isSelected ? Color.WHITE : getColor(R.color.text_primary));
+            chip.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { listener.onClick(idx); }
+            });
+            container.addView(chip);
+        }
+    }
+
+    private void applyWidgetPreview(boolean updateRemote) {
+        WidgetPrefs prefs = WidgetPrefs.load(this);
+        int primary = getColor(R.color.widget_text_primary);
+        int secondary = getColor(R.color.widget_text_secondary);
+        int accent = getColor(R.color.widget_accent);
+        float s = prefs.scaleFactor();
+        Typeface tf = prefs.previewTypeface();
+
+        previewBg.setColorFilter(getColor(R.color.widget_bg));
+        previewBg.setImageAlpha(prefs.bgAlpha);
+        previewDot.setColorFilter(accent);
+        previewIcUnlock.setColorFilter(accent);
+        previewPillUnlocks.setColorFilter(getColor(R.color.widget_pill));
+
+        long totalMs = lastSampleDay != null ? lastSampleDay.screenOnMs : 2 * 3600_000L + 15 * 60_000L;
+        long appsMs = lastSampleDay != null ? lastSampleDay.totalMs : 1 * 3600_000L + 45 * 60_000L;
+        long outsideMs = lastSampleDay != null ? lastSampleDay.outsideAppsMs() : 30 * 60_000L;
+        int unlocks = lastSampleDay != null ? lastSampleDay.unlocks : 18;
+
+        previewTotal.setText(UsageCalculator.formatDuration(totalMs));
+        previewUnlocks.setText(String.valueOf(unlocks));
+        previewApps.setText(UsageCalculator.formatDuration(appsMs));
+        previewOutside.setText(UsageCalculator.formatDuration(outsideMs));
+
+        int share = totalMs > 0 ? (int) (appsMs * 1000 / totalMs) : 650;
+        previewBar.setProgress(share);
+
+        TextView[] primaries = { previewTotal, previewUnlocks, previewApps, previewOutside };
+        for (TextView tv : primaries) { tv.setTextColor(primary); tv.setTypeface(tf); }
+        TextView[] secondaries = { previewTitle, previewAppsLabel, previewOutsideLabel };
+        for (TextView tv : secondaries) { tv.setTextColor(secondary); tv.setTypeface(tf); }
+
+        previewTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
+        previewTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 27f * s);
+        previewUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
+        previewAppsLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
+        previewApps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * s);
+        previewOutsideLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
+        previewOutside.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * s);
+
+        if (updateRemote) {
+            new Thread(new Runnable() {
+                @Override public void run() { WidgetUpdater.updateAll(getApplicationContext()); }
+            }).start();
         }
     }
 

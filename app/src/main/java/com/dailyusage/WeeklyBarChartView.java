@@ -17,7 +17,8 @@ import android.view.View;
  */
 public class WeeklyBarChartView extends View {
 
-    private static final String[] DAYS = { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
+    private String[] days = { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
+    private String unlocksShort = "desbl.";
 
     private final long[] current = new long[7];
     private final long[] previous = new long[7];
@@ -61,6 +62,10 @@ public class WeeklyBarChartView extends View {
     private void init(Context ctx) {
         float density = ctx.getResources().getDisplayMetrics().density;
         float sp = ctx.getResources().getDisplayMetrics().scaledDensity;
+
+        String[] resDays = ctx.getString(R.string.days_short).split(",");
+        if (resDays.length == 7) days = resDays;
+        unlocksShort = ctx.getString(R.string.unlocks_short);
 
         accentColor = ctx.getColor(R.color.accent);
         primaryTextColor = ctx.getColor(R.color.text_primary);
@@ -297,14 +302,14 @@ public class WeeklyBarChartView extends View {
                 labelPaint.setColor(secondaryTextColor);
                 labelPaint.setTypeface(Typeface.DEFAULT);
             }
-            canvas.drawText(DAYS[i], cx, h - 5f * d, labelPaint);
+            canvas.drawText(days[i], cx, h - 5f * d, labelPaint);
         }
 
         // Popup acima da barra selecionada com o valor exato
         if (hasSelection && selValue > 0) {
             String valueText = countMode
-                    ? (DAYS[selectedDay] + " · " + selValue + " desbl.")
-                    : (DAYS[selectedDay] + " · " + UsageCalculator.formatDuration(selValue));
+                    ? (days[selectedDay] + " · " + selValue + " " + unlocksShort)
+                    : (days[selectedDay] + " · " + UsageCalculator.formatDuration(selValue));
             float textW = tooltipTextPaint.measureText(valueText);
             float padH = 9f * d;
             float pillW = textW + padH * 2f;

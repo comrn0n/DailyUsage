@@ -38,12 +38,13 @@ final class WidgetUpdater {
 
     /** Atualiza os widgets usando um resumo já calculado (economiza CPU/bateria). */
     static synchronized void applyDay(Context context, UsageCalculator.DayUsage day) {
+        Context locCtx = AppPrefs.wrapContext(context);
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         WidgetPrefs prefs = WidgetPrefs.load(context);
         for (int i = 0; i < PROVIDERS.length; i++) {
             int[] ids = manager.getAppWidgetIds(new ComponentName(context, PROVIDERS[i]));
             if (ids == null || ids.length == 0) continue;
-            manager.updateAppWidget(ids, build(context, LAYOUTS[i], day, prefs));
+            manager.updateAppWidget(ids, build(locCtx, LAYOUTS[i], day, prefs));
         }
     }
 

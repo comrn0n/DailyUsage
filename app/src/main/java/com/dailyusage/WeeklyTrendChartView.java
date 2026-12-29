@@ -14,7 +14,7 @@ import android.view.View;
  */
 public class WeeklyTrendChartView extends View {
 
-    private static final String[] DAYS = { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
+    private String[] days = { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
 
     private final long[] curCum = new long[7];
     private final long[] prevCum = new long[7];
@@ -45,6 +45,9 @@ public class WeeklyTrendChartView extends View {
     private void init(Context ctx) {
         float d = ctx.getResources().getDisplayMetrics().density;
         float sp = ctx.getResources().getDisplayMetrics().scaledDensity;
+
+        String[] resDays = ctx.getString(R.string.days_short).split(",");
+        if (resDays.length == 7) days = resDays;
 
         accentColor = ctx.getColor(R.color.accent);
         int secondary = ctx.getColor(R.color.text_secondary);
@@ -171,7 +174,7 @@ public class WeeklyTrendChartView extends View {
         labelPaint.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < 7; i++) {
             float x = leftPad + stepX * i;
-            canvas.drawText(DAYS[i], x, h - 5f * d, labelPaint);
+            canvas.drawText(days[i], x, h - 5f * d, labelPaint);
         }
     }
 }
