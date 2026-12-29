@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIF_PERMISSION = 100;
     private static final String REPO_URL = "https://github.com/comrn0n/DailyUsage";
     // Cole aqui o link da sua plataforma de doação (Pix, Ko-fi, Buy Me a Coffee, etc.) quando configurar.
-    private static final String DONATION_URL = "";
+    private static final String DONATION_URL = "https://buymeacoffee.com/comrn0n";
 
     private static final int TAB_DAILY = 0;
     private static final int TAB_WEEKLY = 1;
