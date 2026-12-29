@@ -9,6 +9,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -22,9 +25,11 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.text.DateFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
@@ -55,14 +60,15 @@ public class MainActivity extends Activity {
     private boolean updateBusy = false;
 
     // Aba Diário
-    private TextView dateText, totalText, countText, emptyText;
-    private View prevButton, nextButton, summaryCard;
+    private TextView dateText, totalText, countText, emptyText, dailyFirstUnlock, dailyPeriodsLegend;
+    private View prevButton, nextButton, summaryCard, dailyPeriodsBox;
+    private DayPeriodsBarView dailyPeriodsBar;
     private ListView list;
     private final AppAdapter adapter = new AppAdapter();
 
     // Aba Semanal
     private TextView weekTitleText, weeklyPeriodSub, weeklyStatus;
-    private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyCurUnlocks, weeklyPrevTotal, weeklyPrevAvg, weeklyPrevUnlocks, weeklyPrevFullTotal, weeklyEmpty;
+    private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyCurUnlocks, weeklyPrevTotal, weeklyPrevAvg, weeklyPrevUnlocks, weeklyPrevFullTotal, weeklyPeakMin, weeklyEmpty;
     private View prevWeekBtn, nextWeekBtn;
     private WeeklyBarChartView barChart, unlocksChart;
     private WeeklyTrendChartView trendChart;
@@ -101,6 +107,10 @@ public class MainActivity extends Activity {
         prevButton = findViewById(R.id.prev_day);
         nextButton = findViewById(R.id.next_day);
         summaryCard = findViewById(R.id.summary_card);
+        dailyPeriodsBox = findViewById(R.id.daily_periods_box);
+        dailyFirstUnlock = findViewById(R.id.daily_first_unlock);
+        dailyPeriodsBar = findViewById(R.id.daily_periods_bar);
+        dailyPeriodsLegend = findViewById(R.id.daily_periods_legend);
         list = findViewById(R.id.app_list);
         list.setAdapter(adapter);
         list.setEmptyView(emptyText);
@@ -116,6 +126,7 @@ public class MainActivity extends Activity {
         weeklyPrevAvg = findViewById(R.id.weekly_prev_avg);
         weeklyPrevUnlocks = findViewById(R.id.weekly_prev_unlocks);
         weeklyPrevFullTotal = findViewById(R.id.weekly_prev_full_total);
+        weeklyPeakMin = findViewById(R.id.weekly_peak_min);
         weeklyEmpty = findViewById(R.id.weekly_empty);
         prevWeekBtn = findViewById(R.id.prev_week);
         nextWeekBtn = findViewById(R.id.next_week);
@@ -435,6 +446,7 @@ public class MainActivity extends Activity {
                         String appsUsed = getResources().getQuantityString(R.plurals.apps_used, day.apps.size(), day.apps.size());
                         String unlocks = getResources().getQuantityString(R.plurals.unlocks, day.unlocks, day.unlocks);
                         countText.setText(getString(R.string.summary_detail, UsageCalculator.formatDuration(day.totalMs), UsageCalculator.formatDuration(day.outsideAppsMs()), unlocks, appsUsed));
+                        renderDailyPeriods(day);
                         emptyText.setText(R.string.no_usage);
                         long max = day.apps.isEmpty() ? 0 : day.apps.get(0).timeMs;
                         adapter.setData(day.apps, max);
@@ -544,6 +556,8 @@ public class MainActivity extends Activity {
             weeklyPrevFullTotal.setVisibility(View.GONE);
         }
 
+        renderWeeklyPeakMin(data, days);
+
         long avgDiff = curDailyAvg - prevDailyAvg;
         if (prevRefTotal <= 0) {
             weeklyStatus.setText(R.string.weekly_no_prev);
@@ -615,6 +629,74 @@ public class MainActivity extends Activity {
                 @Override public void onClick(View v) { openAppDetails(app.packageName); }
             });
             weeklyAppsContainer.addView(row);
+        }
+    }
+
+    private void renderDailyPeriods(UsageCalculator.DayUsage day) {
+        long periodSum = 0;
+        for (long v : day.periodMs) periodSum += v;
+        if (day.firstUnlockMs <= 0 && periodSum <= 0) {
+            dailyPeriodsBox.setVisibility(View.GONE);
+            return;
+        }
+        dailyPeriodsBox.setVisibility(View.VISIBLE);
+
+        if (day.firstUnlockMs > 0) {
+            String hhmm = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(day.firstUnlockMs));
+            dailyFirstUnlock.setText(getString(R.string.daily_first_unlock, hhmm));
+            dailyFirstUnlock.setVisibility(View.VISIBLE);
+        } else {
+            dailyFirstUnlock.setVisibility(View.GONE);
+        }
+
+        if (periodSum > 0) {
+            dailyPeriodsBar.setVisibility(View.VISIBLE);
+            dailyPeriodsLegend.setVisibility(View.VISIBLE);
+            dailyPeriodsBar.setPeriods(day.periodMs);
+
+            String[] labels = { "Madrug.", "Manhã", "Tarde", "Noite" };
+            SpannableStringBuilder sb = new SpannableStringBuilder();
+            for (int i = 0; i < 4; i++) {
+                if (i > 0) sb.append("  ");
+                int dotStart = sb.length();
+                sb.append("●");
+                sb.setSpan(new ForegroundColorSpan(DayPeriodsBarView.COLORS[i]), dotStart, dotStart + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.append(" ").append(labels[i]).append(" ").append(UsageCalculator.formatDuration(day.periodMs[i]));
+            }
+            dailyPeriodsLegend.setText(sb);
+        } else {
+            dailyPeriodsBar.setVisibility(View.GONE);
+            dailyPeriodsLegend.setVisibility(View.GONE);
+        }
+    }
+
+    private void renderWeeklyPeakMin(UsageCalculator.WeeklySummary data, int days) {
+        String[] dayNames = { "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom" };
+        int maxIdx = -1;
+        int minIdx = -1;
+        for (int i = 0; i < days && i < 7; i++) {
+            long ms = data.currentDaysMs[i];
+            if (ms <= 0) continue;
+            if (maxIdx < 0 || ms > data.currentDaysMs[maxIdx]) maxIdx = i;
+            if (minIdx < 0 || ms < data.currentDaysMs[minIdx]) minIdx = i;
+        }
+        if (maxIdx < 0) {
+            weeklyPeakMin.setVisibility(View.GONE);
+            return;
+        }
+        weeklyPeakMin.setVisibility(View.VISIBLE);
+        if (maxIdx == minIdx) {
+            weeklyPeakMin.setText(getString(
+                    R.string.weekly_peak_only,
+                    dayNames[maxIdx],
+                    UsageCalculator.formatDuration(data.currentDaysMs[maxIdx])));
+        } else {
+            weeklyPeakMin.setText(getString(
+                    R.string.weekly_peak_min,
+                    dayNames[maxIdx],
+                    UsageCalculator.formatDuration(data.currentDaysMs[maxIdx]),
+                    dayNames[minIdx],
+                    UsageCalculator.formatDuration(data.currentDaysMs[minIdx])));
         }
     }
 

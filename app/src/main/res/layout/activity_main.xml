@@ -212,6 +212,37 @@
                 android:layout_marginTop="2dp"
                 android:textColor="#E6FFFFFF"
                 android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/daily_periods_box"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/daily_first_unlock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="11.5sp"
+                    android:visibility="gone" />
+
+                <com.dailyusage.DayPeriodsBarView
+                    android:id="@+id/daily_periods_bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:layout_marginTop="6dp" />
+
+                <TextView
+                    android:id="@+id/daily_periods_legend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:textColor="#D9FFFFFF"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <FrameLayout
@@ -429,6 +460,15 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:textColor="#CCFFFFFF"
+                        android:textSize="11.5sp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/weekly_peak_min"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="#E6FFFFFF"
                         android:textSize="11.5sp"
                         android:visibility="gone" />
                 </LinearLayout>

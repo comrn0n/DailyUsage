@@ -3,6 +3,7 @@ package com.dailyusage;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -32,12 +33,16 @@ final class UsageHistory {
         final long totalMs;
         final long screenOnMs;
         final int unlocks;
+        final long firstUnlockMs;
+        final long[] periodMs;
         final Map<String, Long> apps;
 
-        SavedDay(long totalMs, long screenOnMs, int unlocks, Map<String, Long> apps) {
+        SavedDay(long totalMs, long screenOnMs, int unlocks, long firstUnlockMs, long[] periodMs, Map<String, Long> apps) {
             this.totalMs = totalMs;
             this.screenOnMs = screenOnMs;
             this.unlocks = unlocks;
+            this.firstUnlockMs = firstUnlockMs;
+            this.periodMs = periodMs;
             this.apps = apps;
         }
     }
@@ -57,6 +62,14 @@ final class UsageHistory {
             long totalMs = obj.optLong("totalMs", 0L);
             long screenOnMs = obj.optLong("screenOnMs", totalMs);
             int unlocks = obj.optInt("unlocks", -1);
+            long firstUnlockMs = obj.optLong("firstUnlockMs", 0L);
+            long[] periodMs = new long[4];
+            JSONArray pArr = obj.optJSONArray("periodMs");
+            if (pArr != null) {
+                for (int i = 0; i < 4 && i < pArr.length(); i++) {
+                    periodMs[i] = Math.max(0L, pArr.optLong(i, 0L));
+                }
+            }
             Map<String, Long> apps = new HashMap<>();
             JSONObject appsObj = obj.optJSONObject("apps");
             if (appsObj != null) {
@@ -67,7 +80,7 @@ final class UsageHistory {
                     if (ms > 0) apps.put(pkg, ms);
                 }
             }
-            return new SavedDay(totalMs, screenOnMs, unlocks, apps);
+            return new SavedDay(totalMs, screenOnMs, unlocks, firstUnlockMs, periodMs, apps);
         } catch (JSONException e) {
             return null;
         }
@@ -75,20 +88,38 @@ final class UsageHistory {
 
     static synchronized void saveDayIfBetter(
             Context ctx, long dayStartMs, long totalMs, long screenOnMs, int unlocks, Map<String, Long> apps) {
+        saveDayIfBetter(ctx, dayStartMs, totalMs, screenOnMs, unlocks, 0L, null, apps);
+    }
+
+    static synchronized void saveDayIfBetter(
+            Context ctx, long dayStartMs, long totalMs, long screenOnMs, int unlocks,
+            long firstUnlockMs, long[] periodMs, Map<String, Long> apps) {
         if (dayStartMs >= UsageCalculator.startOfDay(0)) return;
-        if (totalMs <= 0 && unlocks <= 0) return;
+        if (totalMs <= 0 && unlocks <= 0 && screenOnMs <= 0) return;
 
         SharedPreferences prefs = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String prefKey = PREFIX + dayKey(dayStartMs);
         SavedDay existing = loadDay(ctx, dayStartMs);
         if (existing != null) {
+            boolean existingHasPeriods = existing.periodMs != null &&
+                    (existing.periodMs[0] + existing.periodMs[1] + existing.periodMs[2] + existing.periodMs[3]) > 0;
+            boolean newHasPeriods = periodMs != null &&
+                    (periodMs[0] + periodMs[1] + periodMs[2] + periodMs[3]) > 0;
             if (existing.totalMs > totalMs) return;
-            if (existing.totalMs == totalMs && existing.unlocks >= unlocks) return;
+            if (existing.totalMs == totalMs && existing.unlocks >= unlocks
+                    && (existing.firstUnlockMs > 0 || firstUnlockMs <= 0)
+                    && (existingHasPeriods || !newHasPeriods)) return;
             if (unlocks < 0 && existing.unlocks >= 0) {
                 unlocks = existing.unlocks;
             }
             if (screenOnMs < existing.screenOnMs) {
                 screenOnMs = existing.screenOnMs;
+            }
+            if (firstUnlockMs <= 0 && existing.firstUnlockMs > 0) {
+                firstUnlockMs = existing.firstUnlockMs;
+            }
+            if (!newHasPeriods && existingHasPeriods) {
+                periodMs = existing.periodMs;
             }
         }
 
@@ -97,6 +128,12 @@ final class UsageHistory {
             obj.put("totalMs", totalMs);
             obj.put("screenOnMs", Math.max(screenOnMs, totalMs));
             obj.put("unlocks", unlocks);
+            if (firstUnlockMs > 0) obj.put("firstUnlockMs", firstUnlockMs);
+            if (periodMs != null && periodMs.length >= 4) {
+                JSONArray pArr = new JSONArray();
+                for (int i = 0; i < 4; i++) pArr.put(Math.max(0L, periodMs[i]));
+                obj.put("periodMs", pArr);
+            }
             JSONObject appsObj = new JSONObject();
             if (apps != null) {
                 for (Map.Entry<String, Long> e : apps.entrySet()) {
@@ -145,6 +182,6 @@ final class UsageHistory {
         for (UsageCalculator.AppUsage a : day.apps) {
             map.put(a.packageName, a.timeMs);
         }
-        saveDayIfBetter(ctx, dayStartMs, day.totalMs, day.screenOnMs, day.unlocks, map);
+        saveDayIfBetter(ctx, dayStartMs, day.totalMs, day.screenOnMs, day.unlocks, day.firstUnlockMs, day.periodMs, map);
     }
 }

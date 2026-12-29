@@ -115,6 +115,10 @@ public final class UsageCalculator {
         public long screenOnMs;
         /** Quantidade de desbloqueios do aparelho. */
         public int unlocks;
+        /** Timestamp (ms) do primeiro desbloqueio do dia, ou 0 se não houver. */
+        public long firstUnlockMs;
+        /** Tempo de tela ligada por período: 0=Madrugada, 1=Manhã, 2=Tarde, 3=Noite. */
+        public final long[] periodMs = new long[4];
 
         public long outsideAppsMs() { return Math.max(0, screenOnMs - totalMs); }
         public final List<AppUsage> apps = new ArrayList<>();
@@ -159,7 +163,7 @@ public final class UsageCalculator {
 
         UsageHistory.SavedDay saved = UsageHistory.loadDay(ctx, start);
         if (saved != null && saved.totalMs > result.totalMs) {
-            return buildDayUsageFromMap(ctx, saved.apps, saved.screenOnMs, Math.max(0, saved.unlocks), loadDetails);
+            return buildDayUsageFromMap(ctx, saved.apps, saved.screenOnMs, Math.max(0, saved.unlocks), saved.firstUnlockMs, saved.periodMs, loadDetails);
         }
 
         if (result.totalMs == 0) {
@@ -171,7 +175,7 @@ public final class UsageCalculator {
                 long sum = sumValues(bucketMap);
                 if (sum > 0) {
                     UsageHistory.saveDayIfBetter(ctx, start, sum, sum, -1, bucketMap);
-                    return buildDayUsageFromMap(ctx, bucketMap, sum, 0, loadDetails);
+                    return buildDayUsageFromMap(ctx, bucketMap, sum, 0, 0L, null, loadDetails);
                 }
             }
         }
@@ -179,9 +183,14 @@ public final class UsageCalculator {
     }
 
     private static DayUsage buildDayUsageFromMap(
-            Context ctx, Map<String, Long> appsMap, long screenOnMs, int unlocks, boolean loadDetails) {
+            Context ctx, Map<String, Long> appsMap, long screenOnMs, int unlocks,
+            long firstUnlockMs, long[] periodMs, boolean loadDetails) {
         DayUsage out = new DayUsage();
         out.unlocks = Math.max(0, unlocks);
+        out.firstUnlockMs = firstUnlockMs;
+        if (periodMs != null && periodMs.length >= 4) {
+            System.arraycopy(periodMs, 0, out.periodMs, 0, 4);
+        }
         PackageManager pm = ctx.getPackageManager();
         for (Map.Entry<String, Long> entry : appsMap.entrySet()) {
             long ms = entry.getValue();
@@ -231,7 +240,10 @@ public final class UsageCalculator {
         int screenOnCount = 0;
         int keyguardShown = 0;
         int keyguardHidden = 0;
+        long firstKeyguardUnlock = 0;
+        long firstScreenInteractive = 0;
         boolean crossedMidnight = false;
+        long[] periodBounds = buildPeriodBounds(dayStart);
 
         UsageEvents.Event e = new UsageEvents.Event();
         while (events.hasNextEvent()) {
@@ -305,7 +317,9 @@ public final class UsageCalculator {
                     activeClass = null;
                 }
                 if (usageStart >= 0) {
-                    screenOnMs += Math.max(0, lastEventTime - usageStart);
+                    long segEnd = Math.max(usageStart, lastEventTime);
+                    screenOnMs += segEnd - usageStart;
+                    addPeriodDuration(result.periodMs, periodBounds, usageStart, segEnd);
                     usageStart = -1;
                 }
                 screenOn = true;
@@ -348,7 +362,10 @@ public final class UsageCalculator {
                 }
                 seen.add(pkg);
             } else if (type == SCREEN_INTERACTIVE) {
-                if (!screenOn) screenOnCount++;
+                if (!screenOn) {
+                    screenOnCount++;
+                    if (firstScreenInteractive == 0) firstScreenInteractive = t;
+                }
                 screenOn = true;
                 if ((!hasLockScreen || unlocked) && usageStart < 0) {
                     unlocked = true;
@@ -362,7 +379,9 @@ public final class UsageCalculator {
                 }
                 screenOffSeen = true;
                 if (usageStart >= 0) {
-                    screenOnMs += Math.max(0, t - usageStart);
+                    long segEnd = Math.max(usageStart, t);
+                    screenOnMs += segEnd - usageStart;
+                    addPeriodDuration(result.periodMs, periodBounds, usageStart, segEnd);
                     usageStart = -1;
                 }
                 screenOn = false;
@@ -375,7 +394,9 @@ public final class UsageCalculator {
                     activeClass = null;
                 }
                 if (usageStart >= 0) {
-                    screenOnMs += Math.max(0, t - usageStart);
+                    long segEnd = Math.max(usageStart, t);
+                    screenOnMs += segEnd - usageStart;
+                    addPeriodDuration(result.periodMs, periodBounds, usageStart, segEnd);
                     usageStart = -1;
                 }
                 unlocked = false;
@@ -385,6 +406,7 @@ public final class UsageCalculator {
                 unlocked = true;
                 screenOn = true;
                 if (usageStart < 0) usageStart = t;
+                if (firstKeyguardUnlock == 0) firstKeyguardUnlock = t;
                 keyguardHidden++;
             }
             lastEventTime = t;
@@ -415,14 +437,18 @@ public final class UsageCalculator {
                 add(totals, activePkg, closeAt - activeStart);
                 activePkg = null;
             }
-            screenOnMs += Math.max(0, closeAt - usageStart);
+            long segEnd = Math.max(usageStart, closeAt);
+            screenOnMs += segEnd - usageStart;
+            addPeriodDuration(result.periodMs, periodBounds, usageStart, segEnd);
         } else if (activePkg != null) {
             long closeAt = isToday && activeNow ? end : lastEventTime;
             add(totals, activePkg, closeAt - activeStart);
             activePkg = null;
         }
         // Sem tela de bloqueio configurada não há eventos de keyguard: conta cada vez que a tela ligou.
-        result.unlocks = keyguardShown == 0 && keyguardHidden == 0 ? screenOnCount : keyguardHidden;
+        boolean noLock = keyguardShown == 0 && keyguardHidden == 0;
+        result.unlocks = noLock ? screenOnCount : keyguardHidden;
+        result.firstUnlockMs = noLock ? firstScreenInteractive : firstKeyguardUnlock;
 
         Set<String> ignored = ignoredPackages(ctx);
         PackageManager pm = ctx.getPackageManager();
@@ -443,6 +469,36 @@ public final class UsageCalculator {
         });
         result.screenOnMs = Math.max(screenOnMs, result.totalMs);
         return result;
+    }
+
+    private static long[] buildPeriodBounds(long dayStart) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(dayStart);
+        long[] bounds = new long[5];
+        bounds[0] = dayStart;
+        for (int i = 1; i <= 4; i++) {
+            c.set(Calendar.HOUR_OF_DAY, i * 6);
+            c.set(Calendar.MINUTE, 0);
+            c.set(Calendar.SECOND, 0);
+            c.set(Calendar.MILLISECOND, 0);
+            if (i == 4) {
+                c.setTimeInMillis(dayStart);
+                c.add(Calendar.DAY_OF_YEAR, 1);
+            }
+            bounds[i] = c.getTimeInMillis();
+        }
+        return bounds;
+    }
+
+    private static void addPeriodDuration(long[] periodMs, long[] bounds, long segStart, long segEnd) {
+        if (segEnd <= segStart) return;
+        for (int p = 0; p < 4; p++) {
+            long ovStart = Math.max(segStart, bounds[p]);
+            long ovEnd = Math.min(segEnd, bounds[p + 1]);
+            if (ovEnd > ovStart) {
+                periodMs[p] += ovEnd - ovStart;
+            }
+        }
     }
 
     private static void add(Map<String, Long> totals, String pkg, long ms) {
@@ -667,7 +723,7 @@ public final class UsageCalculator {
         }
         boolean completedPastDay = dayEnd <= now;
         if (completedPastDay && (eventScreen > 0 || precise.unlocks > 0)) {
-            UsageHistory.saveDayIfBetter(ctx, dayStart, eventSum, eventScreen, precise.unlocks, eventMap);
+            UsageHistory.saveDayIfBetter(ctx, dayStart, eventSum, eventScreen, precise.unlocks, precise.firstUnlockMs, precise.periodMs, eventMap);
         }
         if (offsetDays >= -5 && eventScreen > 0) {
             outScreenMs[0] = eventScreen;

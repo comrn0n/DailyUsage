@@ -64,6 +64,9 @@
     <string name="weekly_prev_ref">Semana anterior</string>
     <string name="weekly_period_partial">Mesmo período (%1$s) vs semana anterior</string>
     <string name="weekly_prev_full_summary">Total da semana anterior (Seg–Dom): %1$s (%2$s/dia)</string>
+    <string name="weekly_peak_min">Pico: %1$s (%2$s) · Mín: %3$s (%4$s)</string>
+    <string name="weekly_peak_only">Pico: %1$s (%2$s)</string>
+    <string name="daily_first_unlock">1º desbloqueio: %1$s</string>
     <string name="weekly_period_full">Semana fechada (Seg–Dom) vs semana anterior</string>
     <string name="weekly_avg">Média: %1$s/dia</string>
     <string name="weekly_improved">Melhorou · %1$s a menos (%2$d%%)</string>
