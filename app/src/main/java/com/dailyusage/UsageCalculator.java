@@ -711,7 +711,7 @@ public final class UsageCalculator {
         return summary;
     }
 
-    /** Coleta o tempo de tela diário de todos os dias do mês atual até hoje (usando histórico local + eventos recentes). */
+    /** Coleta o tempo de tela diário de todos os dias do mês atual até hoje (persistido por mês e resetado ao virar o mês). */
     public static MonthHeatmap computeMonthHeatmap(Context ctx) {
         MonthHeatmap hm = new MonthHeatmap();
         Calendar cal = Calendar.getInstance();
@@ -726,20 +726,27 @@ public final class UsageCalculator {
         hm.monthStartMs = cal.getTimeInMillis();
         hm.firstDayDow = mondayDayIndex(hm.monthStartMs);
 
+        String monthKey = new java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(new java.util.Date(hm.monthStartMs));
+        long[] savedMonth = UsageHistory.loadMonthDays(ctx, monthKey);
+
         for (int day = 1; day <= hm.todayDay; day++) {
             int offsetDays = day - hm.todayDay; // 0 para hoje, negativo para dias anteriores
             if (offsetDays == 0) {
                 hm.dayScreenMs[day] = computeDay(ctx, 0, false).screenOnMs;
             } else {
+                long best = savedMonth[day];
                 long dayStart = startOfDay(offsetDays);
                 UsageHistory.SavedDay saved = UsageHistory.loadDay(ctx, dayStart);
-                if (saved != null && Math.max(saved.screenOnMs, saved.totalMs) > 0) {
-                    hm.dayScreenMs[day] = Math.max(saved.screenOnMs, saved.totalMs);
-                } else if (offsetDays >= -9) {
-                    hm.dayScreenMs[day] = computeDay(ctx, offsetDays, false).screenOnMs;
+                if (saved != null) {
+                    best = Math.max(best, Math.max(saved.screenOnMs, saved.totalMs));
                 }
+                if (best == 0 && offsetDays >= -9) {
+                    best = computeDay(ctx, offsetDays, false).screenOnMs;
+                }
+                hm.dayScreenMs[day] = best;
             }
         }
+        UsageHistory.saveMonthDays(ctx, monthKey, hm.dayScreenMs, hm.todayDay);
         return hm;
     }
 

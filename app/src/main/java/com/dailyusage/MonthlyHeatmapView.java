@@ -180,22 +180,14 @@ public class MonthlyHeatmapView extends View {
             boolean isPastOrToday = day <= todayDay;
             boolean hasData = isPastOrToday && ms > 0;
             boolean withinLimit = limitMs > 0 && hasData && ms <= limitMs;
-            boolean exceeded = limitMs > 0 && hasData && ms > limitMs;
 
             if (!isPastOrToday) {
                 cellPaint.setColor(trackColor);
                 cellPaint.setAlpha(110);
             } else if (limitMs > 0) {
-                if (withinLimit) {
-                    cellPaint.setColor(accentColor);
-                    cellPaint.setAlpha(255);
-                } else if (exceeded) {
-                    cellPaint.setColor(overLimitColor);
-                    cellPaint.setAlpha(160);
-                } else {
-                    cellPaint.setColor(trackColor);
-                    cellPaint.setAlpha(220);
-                }
+                // Só colore os dias em que o limite foi atingido; dias que passaram do limite ou sem dados ficam sem cor.
+                cellPaint.setColor(withinLimit ? accentColor : trackColor);
+                cellPaint.setAlpha(withinLimit ? 255 : 220);
             } else {
                 cellPaint.setColor(hasData ? accentColor : trackColor);
                 cellPaint.setAlpha(hasData ? 210 : 220);

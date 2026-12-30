@@ -22,6 +22,9 @@ final class UsageHistory {
 
     private static final String PREFS = "usage_history_v1";
     private static final String PREFIX = "d_";
+    private static final String MONTHLY_PREFS = "monthly_consistency_v1";
+    private static final String KEY_MONTH = "month";
+    private static final String KEY_MONTH_DAYS = "days";
     /**
      * Semanas mantidas no histórico: a atual, a anterior e a "anterior da anterior"
      * (usada como base de comparação da semana anterior). Dias mais antigos não aparecem
@@ -146,6 +149,19 @@ final class UsageHistory {
 
             SharedPreferences.Editor ed = prefs.edit().putString(prefKey, obj.toString());
             ed.apply();
+            String curMonth = new SimpleDateFormat("yyyy-MM", Locale.US).format(new Date());
+            String dayMonth = new SimpleDateFormat("yyyy-MM", Locale.US).format(new Date(dayStartMs));
+            if (curMonth.equals(dayMonth)) {
+                java.util.Calendar cal = java.util.Calendar.getInstance();
+                cal.setTimeInMillis(dayStartMs);
+                int dom = cal.get(java.util.Calendar.DAY_OF_MONTH);
+                long[] monthDays = loadMonthDays(ctx, curMonth);
+                long val = Math.max(screenOnMs, totalMs);
+                if (val > monthDays[dom]) {
+                    monthDays[dom] = val;
+                    saveMonthDays(ctx, curMonth, monthDays, 31);
+                }
+            }
         } catch (JSONException ignored) { }
 
         pruneObsolete(ctx);
@@ -183,5 +199,41 @@ final class UsageHistory {
             map.put(a.packageName, a.timeMs);
         }
         saveDayIfBetter(ctx, dayStartMs, day.totalMs, day.screenOnMs, day.unlocks, day.firstUnlockMs, day.periodMs, map);
+    }
+
+    /** Carrega os tempos diários do mês informado; se o mês salvo for outro, retorna tudo zerado (reset automático). */
+    static synchronized long[] loadMonthDays(Context ctx, String monthKey) {
+        long[] out = new long[32];
+        SharedPreferences prefs = ctx.getApplicationContext().getSharedPreferences(MONTHLY_PREFS, Context.MODE_PRIVATE);
+        if (!monthKey.equals(prefs.getString(KEY_MONTH, ""))) {
+            return out;
+        }
+        String raw = prefs.getString(KEY_MONTH_DAYS, null);
+        if (raw == null || raw.isEmpty()) return out;
+        try {
+            JSONObject obj = new JSONObject(raw);
+            for (int d = 1; d <= 31; d++) {
+                long ms = obj.optLong(String.valueOf(d), 0L);
+                if (ms > 0) out[d] = ms;
+            }
+        } catch (JSONException ignored) { }
+        return out;
+    }
+
+    /** Persiste o mês inteiro (dias 1..todayDay) e descarta o mês anterior ao virar o mês. */
+    static synchronized void saveMonthDays(Context ctx, String monthKey, long[] dayScreenMs, int maxDay) {
+        try {
+            JSONObject obj = new JSONObject();
+            for (int d = 1; d <= Math.min(31, maxDay); d++) {
+                if (dayScreenMs[d] > 0) {
+                    obj.put(String.valueOf(d), dayScreenMs[d]);
+                }
+            }
+            ctx.getApplicationContext().getSharedPreferences(MONTHLY_PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_MONTH, monthKey)
+                    .putString(KEY_MONTH_DAYS, obj.toString())
+                    .apply();
+        } catch (JSONException ignored) { }
     }
 }
