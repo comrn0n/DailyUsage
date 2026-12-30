@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
 
     private static final String[] LANG_CODES = { AppPrefs.LANG_AUTO, "pt", "en", "es", "fr" };
     private static final String[] LANG_LABELS = { null, "Português", "English", "Español", "Français" };
+    private static final int[] GOAL_OPTIONS_MIN = { 0, 120, 180, 240, 300, 360, 480 };
 
     private int activeTab = TAB_DAILY;
     private int dayOffset = 0;
@@ -87,7 +88,7 @@ public class MainActivity extends Activity {
     private final AppAdapter adapter = new AppAdapter();
 
     // Aba Configuração
-    private LinearLayout themeGroup, langGroup, settingsFontGroup, settingsScaleGroup, settingsWidgetSizeGroup;
+    private LinearLayout themeGroup, langGroup, settingsGoalGroup, settingsFontGroup, settingsScaleGroup, settingsWidgetSizeGroup;
     private Switch switchNotifUpdate, switchNotifWeekly;
     private TextView settingsOpacityValue;
     private SeekBar settingsOpacitySeek;
@@ -95,7 +96,8 @@ public class MainActivity extends Activity {
     private AlertDialog onboardingDialog;
     private boolean onboardingWaitingPerm = false;
     private ImageView previewBg, previewDot, previewIcUnlock, previewPillUnlocks;
-    private TextView previewTitle, previewTotal, previewUnlocks, previewUnlocksLabel;
+    private ProgressBar previewGoalBar;
+    private TextView previewTitle, previewTotal, previewUnlocks, previewUnlocksLabel, previewGoalText;
     private UsageCalculator.DayUsage lastSampleDay;
 
     // Aba Semanal
@@ -796,6 +798,7 @@ public class MainActivity extends Activity {
         langGroup = findViewById(R.id.lang_group);
         switchNotifUpdate = findViewById(R.id.switch_notif_update);
         switchNotifWeekly = findViewById(R.id.switch_notif_weekly);
+        settingsGoalGroup = findViewById(R.id.settings_goal_group);
         settingsFontGroup = findViewById(R.id.settings_font_group);
         settingsScaleGroup = findViewById(R.id.settings_scale_group);
         settingsWidgetSizeGroup = findViewById(R.id.settings_widget_size_group);
@@ -811,6 +814,8 @@ public class MainActivity extends Activity {
         previewTotal = previewRoot.findViewById(R.id.w_total);
         previewUnlocks = previewRoot.findViewById(R.id.w_unlocks);
         previewUnlocksLabel = previewRoot.findViewById(R.id.w_unlocks_label);
+        previewGoalText = previewRoot.findViewById(R.id.w_goal_text);
+        previewGoalBar = previewRoot.findViewById(R.id.w_goal_bar);
 
         settingsOpacitySeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -829,9 +834,9 @@ public class MainActivity extends Activity {
 
         findViewById(R.id.settings_reset_btn).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_BG_ALPHA, 240);
+                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_BG_ALPHA, WidgetPrefs.DEFAULT_BG_ALPHA);
                 WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_FONT, WidgetPrefs.FONT_DEFAULT);
-                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_TEXT_SCALE, WidgetPrefs.SCALE_MEDIUM);
+                WidgetPrefs.saveInt(MainActivity.this, WidgetPrefs.KEY_TEXT_SCALE, WidgetPrefs.DEFAULT_TEXT_SCALE);
                 refreshSettingsTab();
                 applyWidgetPreview(true);
             }
@@ -979,6 +984,7 @@ public class MainActivity extends Activity {
         switchNotifUpdate.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 AppPrefs.setUpdateNotifEnabled(MainActivity.this, isChecked);
+                if (isChecked) maybeRequestNotificationPermission();
                 UpdateCheckReceiver.schedule(MainActivity.this);
                 if (isChecked) UpdateCheckReceiver.checkIfDueAsync(MainActivity.this);
             }
@@ -989,7 +995,24 @@ public class MainActivity extends Activity {
         switchNotifWeekly.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 AppPrefs.setWeeklyNotifEnabled(MainActivity.this, isChecked);
+                if (isChecked) maybeRequestNotificationPermission();
                 WeeklyReportReceiver.scheduleNext(MainActivity.this);
+            }
+        });
+
+        int curGoal = AppPrefs.getDailyGoalMinutes(this);
+        String[] goalLabels = new String[GOAL_OPTIONS_MIN.length];
+        int curGoalIdx = 0;
+        for (int i = 0; i < GOAL_OPTIONS_MIN.length; i++) {
+            int m = GOAL_OPTIONS_MIN[i];
+            goalLabels[i] = m == 0 ? getString(R.string.goal_none) : (m / 60) + "h";
+            if (m == curGoal) curGoalIdx = i;
+        }
+        buildSettingsChips(settingsGoalGroup, goalLabels, curGoalIdx, new ChipClick() {
+            @Override public void onClick(int index) {
+                AppPrefs.setDailyGoalMinutes(MainActivity.this, GOAL_OPTIONS_MIN[index]);
+                refreshSettingsTab();
+                applyWidgetPreview(true);
             }
         });
 
@@ -1082,6 +1105,7 @@ public class MainActivity extends Activity {
         switchNotifUpdate.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 AppPrefs.setUpdateNotifEnabled(MainActivity.this, isChecked);
+                if (isChecked) maybeRequestNotificationPermission();
                 UpdateCheckReceiver.schedule(MainActivity.this);
                 if (isChecked) UpdateCheckReceiver.checkIfDueAsync(MainActivity.this);
             }
@@ -1092,7 +1116,24 @@ public class MainActivity extends Activity {
         switchNotifWeekly.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 AppPrefs.setWeeklyNotifEnabled(MainActivity.this, isChecked);
+                if (isChecked) maybeRequestNotificationPermission();
                 WeeklyReportReceiver.scheduleNext(MainActivity.this);
+            }
+        });
+
+        int curGoal = AppPrefs.getDailyGoalMinutes(this);
+        String[] goalLabels = new String[GOAL_OPTIONS_MIN.length];
+        int curGoalIdx = 0;
+        for (int i = 0; i < GOAL_OPTIONS_MIN.length; i++) {
+            int m = GOAL_OPTIONS_MIN[i];
+            goalLabels[i] = m == 0 ? getString(R.string.goal_none) : (m / 60) + "h";
+            if (m == curGoal) curGoalIdx = i;
+        }
+        buildSettingsChips(settingsGoalGroup, goalLabels, curGoalIdx, new ChipClick() {
+            @Override public void onClick(int index) {
+                AppPrefs.setDailyGoalMinutes(MainActivity.this, GOAL_OPTIONS_MIN[index]);
+                refreshSettingsTab();
+                applyWidgetPreview(true);
             }
         });
 
@@ -1124,6 +1165,22 @@ public class MainActivity extends Activity {
         previewTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * s);
         previewUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s);
         previewUnlocksLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
+
+        int goalMin = AppPrefs.getDailyGoalMinutes(this);
+        if (goalMin > 0) {
+            long goalMs = goalMin * 60_000L;
+            int pct = (int) Math.round(totalMs * 100.0 / goalMs);
+            previewGoalText.setVisibility(View.VISIBLE);
+            previewGoalBar.setVisibility(View.VISIBLE);
+            previewGoalText.setTextColor(secondary);
+            previewGoalText.setTypeface(tf);
+            previewGoalText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            previewGoalText.setText(getString(R.string.widget_goal_progress, UsageCalculator.formatDuration(goalMs), pct));
+            previewGoalBar.setProgress(Math.min(1000, (int) (totalMs * 1000 / goalMs)));
+        } else {
+            previewGoalText.setVisibility(View.GONE);
+            previewGoalBar.setVisibility(View.GONE);
+        }
 
         if (updateRemote) {
             new Thread(new Runnable() {

@@ -15,6 +15,7 @@ final class AppPrefs {
     static final String KEY_NOTIF_UPDATE = "notif_update";
     static final String KEY_NOTIF_WEEKLY = "notif_weekly";
     static final String KEY_ONBOARDING_DONE = "onboarding_done";
+    static final String KEY_DAILY_GOAL_MIN = "daily_goal_min";
 
     static final int THEME_AUTO = 0;
     static final int THEME_LIGHT = 1;
@@ -46,6 +47,14 @@ final class AppPrefs {
 
     static void setOnboardingDone(Context ctx, boolean done) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ONBOARDING_DONE, done).apply();
+    }
+
+    static int getDailyGoalMinutes(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_DAILY_GOAL_MIN, 0);
+    }
+
+    static void setDailyGoalMinutes(Context ctx, int minutes) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_DAILY_GOAL_MIN, Math.max(0, minutes)).apply();
     }
 
     static int getTheme(Context ctx) {

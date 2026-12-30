@@ -28,6 +28,9 @@ final class WidgetPrefs {
     static final int SCALE_MEDIUM = 1;
     static final int SCALE_LARGE = 2;
 
+    static final int DEFAULT_BG_ALPHA = 217; // 85%
+    static final int DEFAULT_TEXT_SCALE = SCALE_LARGE;
+
     final int bgAlpha; // 0..255
     final int fontStyle;
     final int textScale;
@@ -41,9 +44,9 @@ final class WidgetPrefs {
     static WidgetPrefs load(Context ctx) {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         return new WidgetPrefs(
-            p.getInt(KEY_BG_ALPHA, 240),
+            p.getInt(KEY_BG_ALPHA, DEFAULT_BG_ALPHA),
             p.getInt(KEY_FONT, FONT_DEFAULT),
-            p.getInt(KEY_TEXT_SCALE, SCALE_MEDIUM)
+            p.getInt(KEY_TEXT_SCALE, DEFAULT_TEXT_SCALE)
         );
     }
 
@@ -97,7 +100,7 @@ final class WidgetPrefs {
             case FONT_MONO:
                 return Typeface.MONOSPACE;
             default:
-                return Typeface.create("sans-serif-medium", Typeface.NORMAL);
+                return Typeface.DEFAULT;
         }
     }
 }

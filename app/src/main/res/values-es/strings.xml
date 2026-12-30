@@ -46,6 +46,10 @@
     <string name="lang_auto">Automático</string>
     <string name="font_names">Predeterminado,Fina,Negrita,Cursiva,Serifa,Mono</string>
     <string name="settings_notifications">Notificaciones</string>
+    <string name="settings_goal_title">Meta diaria</string>
+    <string name="settings_goal_desc">Muestra una barra de progreso en el widget si está definida</string>
+    <string name="goal_none">Sin meta</string>
+    <string name="widget_goal_progress">Meta: %1$s (%2$d%%)</string>
     <string name="notif_updates_title">Actualizaciones</string>
     <string name="notif_updates_desc">Comprueba cada 15 min sin agotar el límite de GitHub</string>
     <string name="notif_weekly_title">Resumen semanal</string>

@@ -65,9 +65,9 @@ public class CustomizeActivity extends Activity {
 
         findViewById(R.id.reset_btn).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_BG_ALPHA, 240);
+                WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_BG_ALPHA, WidgetPrefs.DEFAULT_BG_ALPHA);
                 WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_FONT, WidgetPrefs.FONT_DEFAULT);
-                WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_TEXT_SCALE, WidgetPrefs.SCALE_MEDIUM);
+                WidgetPrefs.saveInt(CustomizeActivity.this, WidgetPrefs.KEY_TEXT_SCALE, WidgetPrefs.DEFAULT_TEXT_SCALE);
                 rebuildControls();
                 applyAndRefreshWidgets(true);
             }

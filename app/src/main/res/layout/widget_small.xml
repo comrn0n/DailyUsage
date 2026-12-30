@@ -130,6 +130,16 @@
                     </LinearLayout>
                 </FrameLayout>
             </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/w_goal_bar"
+                style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="5dp"
+                android:max="1000"
+                android:progressDrawable="@drawable/widget_bar"
+                android:visibility="gone" />
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>
