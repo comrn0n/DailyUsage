@@ -998,10 +998,16 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:background="#268892B0"
-                    android:padding="12dp">
+                    android:background="@drawable/preview_backdrop"
+                    android:padding="18dp">
 
-                    <include layout="@layout/widget_medium" />
+                    <FrameLayout
+                        android:layout_width="184dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center">
+
+                        <include layout="@layout/widget_medium" />
+                    </FrameLayout>
                 </FrameLayout>
 
                 <LinearLayout

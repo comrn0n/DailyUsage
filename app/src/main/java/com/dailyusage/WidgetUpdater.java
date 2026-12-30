@@ -83,24 +83,40 @@ final class WidgetUpdater {
         setText(v, R.id.w_total, UsageCalculator.formatDuration(day.screenOnMs), prefs);
         setText(v, R.id.w_unlocks, String.valueOf(day.unlocks), prefs);
 
-        int goalMin = AppPrefs.getDailyGoalMinutes(context);
-        if (goalMin > 0) {
-            long goalMs = goalMin * 60_000L;
-            int pct = (int) Math.round(day.screenOnMs * 100.0 / goalMs);
-            int progress = Math.min(1000, (int) (day.screenOnMs * 1000 / goalMs));
-            v.setViewVisibility(R.id.w_goal_bar, View.VISIBLE);
-            v.setProgressBar(R.id.w_goal_bar, 1000, progress, false);
-            if (layout != R.layout.widget_small) {
+        int limitMin = AppPrefs.getDailyGoalMinutes(context);
+        if (limitMin > 0) {
+            long limitMs = limitMin * 60_000L;
+            double ratio = (double) day.screenOnMs / limitMs;
+            int progress = Math.min(1000, (int) (day.screenOnMs * 1000 / limitMs));
+            boolean exceeded = day.screenOnMs > limitMs;
+
+            v.setViewVisibility(R.id.w_goal_bar_wrap, View.VISIBLE);
+            int activeBarId = ratio < 0.50 ? R.id.w_goal_bar_green
+                    : (ratio < 0.80 ? R.id.w_goal_bar_yellow : R.id.w_goal_bar_red);
+            int[] barIds = { R.id.w_goal_bar_green, R.id.w_goal_bar_yellow, R.id.w_goal_bar_red };
+            for (int id : barIds) {
+                v.setViewVisibility(id, id == activeBarId ? View.VISIBLE : View.GONE);
+            }
+            v.setProgressBar(activeBarId, 1000, progress, false);
+
+            if (layout == R.layout.widget_small && !exceeded) {
+                v.setViewVisibility(R.id.w_goal_text, View.GONE);
+            } else {
                 v.setViewVisibility(R.id.w_goal_text, View.VISIBLE);
-                v.setTextColor(R.id.w_goal_text, context.getColor(R.color.widget_text_secondary));
-                setText(v, R.id.w_goal_text, context.getString(R.string.widget_goal_progress, UsageCalculator.formatDuration(goalMs), pct), prefs);
-                v.setTextViewTextSize(R.id.w_goal_text, TypedValue.COMPLEX_UNIT_SP, (layout == R.layout.widget_large ? 10.5f : 10f) * prefs.scaleFactor());
+                int textColor = exceeded ? 0xFFEF4444 : context.getColor(R.color.widget_text_secondary);
+                v.setTextColor(R.id.w_goal_text, textColor);
+                String msg = exceeded
+                        ? context.getString(
+                                layout == R.layout.widget_small ? R.string.widget_limit_exceeded_short : R.string.widget_limit_exceeded,
+                                UsageCalculator.formatDuration(day.screenOnMs - limitMs))
+                        : context.getString(R.string.widget_limit_label, UsageCalculator.formatDuration(limitMs));
+                setText(v, R.id.w_goal_text, msg, prefs);
+                float baseSp = layout == R.layout.widget_large ? 10.5f : (layout == R.layout.widget_medium ? 10f : 9f);
+                v.setTextViewTextSize(R.id.w_goal_text, TypedValue.COMPLEX_UNIT_SP, baseSp * prefs.scaleFactor());
             }
         } else {
-            v.setViewVisibility(R.id.w_goal_bar, View.GONE);
-            if (layout != R.layout.widget_small) {
-                v.setViewVisibility(R.id.w_goal_text, View.GONE);
-            }
+            v.setViewVisibility(R.id.w_goal_bar_wrap, View.GONE);
+            v.setViewVisibility(R.id.w_goal_text, View.GONE);
         }
         return v;
     }

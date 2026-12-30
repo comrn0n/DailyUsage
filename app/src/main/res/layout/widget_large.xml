@@ -154,21 +154,47 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
+                android:ellipsize="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="#9AA2C7"
                 android:textSize="10.5sp"
                 android:visibility="gone" />
 
-            <ProgressBar
-                android:id="@+id/w_goal_bar"
-                style="@android:style/Widget.ProgressBar.Horizontal"
+            <FrameLayout
+                android:id="@+id/w_goal_bar_wrap"
                 android:layout_width="match_parent"
                 android:layout_height="5dp"
                 android:layout_marginTop="4dp"
-                android:max="1000"
-                android:progressDrawable="@drawable/widget_bar"
-                android:visibility="gone" />
+                android:visibility="gone">
+
+                <ProgressBar
+                    android:id="@+id/w_goal_bar_green"
+                    style="@android:style/Widget.ProgressBar.Horizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/widget_bar_green"
+                    android:visibility="gone" />
+
+                <ProgressBar
+                    android:id="@+id/w_goal_bar_yellow"
+                    style="@android:style/Widget.ProgressBar.Horizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/widget_bar_yellow"
+                    android:visibility="gone" />
+
+                <ProgressBar
+                    android:id="@+id/w_goal_bar_red"
+                    style="@android:style/Widget.ProgressBar.Horizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/widget_bar_red"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>

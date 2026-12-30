@@ -96,7 +96,8 @@ public class MainActivity extends Activity {
     private AlertDialog onboardingDialog;
     private boolean onboardingWaitingPerm = false;
     private ImageView previewBg, previewDot, previewIcUnlock, previewPillUnlocks;
-    private ProgressBar previewGoalBar;
+    private View previewGoalBarWrap;
+    private ProgressBar previewGoalBarGreen, previewGoalBarYellow, previewGoalBarRed;
     private TextView previewTitle, previewTotal, previewUnlocks, previewUnlocksLabel, previewGoalText;
     private UsageCalculator.DayUsage lastSampleDay;
 
@@ -815,7 +816,10 @@ public class MainActivity extends Activity {
         previewUnlocks = previewRoot.findViewById(R.id.w_unlocks);
         previewUnlocksLabel = previewRoot.findViewById(R.id.w_unlocks_label);
         previewGoalText = previewRoot.findViewById(R.id.w_goal_text);
-        previewGoalBar = previewRoot.findViewById(R.id.w_goal_bar);
+        previewGoalBarWrap = previewRoot.findViewById(R.id.w_goal_bar_wrap);
+        previewGoalBarGreen = previewRoot.findViewById(R.id.w_goal_bar_green);
+        previewGoalBarYellow = previewRoot.findViewById(R.id.w_goal_bar_yellow);
+        previewGoalBarRed = previewRoot.findViewById(R.id.w_goal_bar_red);
 
         settingsOpacitySeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -1166,20 +1170,31 @@ public class MainActivity extends Activity {
         previewUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s);
         previewUnlocksLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
 
-        int goalMin = AppPrefs.getDailyGoalMinutes(this);
-        if (goalMin > 0) {
-            long goalMs = goalMin * 60_000L;
-            int pct = (int) Math.round(totalMs * 100.0 / goalMs);
+        int limitMin = AppPrefs.getDailyGoalMinutes(this);
+        if (limitMin > 0) {
+            long limitMs = limitMin * 60_000L;
+            double ratio = (double) totalMs / limitMs;
+            int progress = Math.min(1000, (int) (totalMs * 1000 / limitMs));
+            boolean exceeded = totalMs > limitMs;
+
             previewGoalText.setVisibility(View.VISIBLE);
-            previewGoalBar.setVisibility(View.VISIBLE);
-            previewGoalText.setTextColor(secondary);
+            previewGoalBarWrap.setVisibility(View.VISIBLE);
+            previewGoalText.setTextColor(exceeded ? 0xFFEF4444 : secondary);
             previewGoalText.setTypeface(tf);
             previewGoalText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-            previewGoalText.setText(getString(R.string.widget_goal_progress, UsageCalculator.formatDuration(goalMs), pct));
-            previewGoalBar.setProgress(Math.min(1000, (int) (totalMs * 1000 / goalMs)));
+            previewGoalText.setText(exceeded
+                    ? getString(R.string.widget_limit_exceeded, UsageCalculator.formatDuration(totalMs - limitMs))
+                    : getString(R.string.widget_limit_label, UsageCalculator.formatDuration(limitMs)));
+
+            previewGoalBarGreen.setVisibility(ratio < 0.50 ? View.VISIBLE : View.GONE);
+            previewGoalBarYellow.setVisibility(ratio >= 0.50 && ratio < 0.80 ? View.VISIBLE : View.GONE);
+            previewGoalBarRed.setVisibility(ratio >= 0.80 ? View.VISIBLE : View.GONE);
+            ProgressBar activeBar = ratio < 0.50 ? previewGoalBarGreen
+                    : (ratio < 0.80 ? previewGoalBarYellow : previewGoalBarRed);
+            activeBar.setProgress(progress);
         } else {
             previewGoalText.setVisibility(View.GONE);
-            previewGoalBar.setVisibility(View.GONE);
+            previewGoalBarWrap.setVisibility(View.GONE);
         }
 
         if (updateRemote) {
