@@ -120,7 +120,7 @@
     <string name="weekly_unlocks_unavailable">Déverrouillages indisponibles</string>
     <string name="chart_trend_title">Rythme cumulé de la semaine</string>
     <string name="monthly_title">Régularité mensuelle</string>
-    <string name="monthly_summary_limit">%1$s · %2$d sur %3$d jours dans la limite</string>
+    <string name="monthly_summary_limit">%1$s · Limite : %2$s · %3$d sur %4$d jours dans la limite</string>
     <string name="monthly_summary_nolimit">%1$s · définissez une limite dans Réglages</string>
     <string name="monthly_day_detail">Jour %1$d : %2$s</string>
     <string name="monthly_legend_ok">● Dans la limite</string>

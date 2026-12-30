@@ -827,7 +827,12 @@ public class MainActivity extends Activity {
                 if (hm.dayScreenMs[d] > 0 && hm.dayScreenMs[d] <= limitMs) okDays++;
             }
             monthlyLegendOk.setVisibility(View.VISIBLE);
-            monthlySummaryText.setText(getString(R.string.monthly_summary_limit, monthName, okDays, hm.todayDay));
+            monthlySummaryText.setText(getString(
+                    R.string.monthly_summary_limit,
+                    monthName,
+                    UsageCalculator.formatDuration(limitMs),
+                    okDays,
+                    hm.todayDay));
         } else {
             monthlyLegendOk.setVisibility(View.GONE);
             monthlySummaryText.setText(getString(R.string.monthly_summary_nolimit, monthName));

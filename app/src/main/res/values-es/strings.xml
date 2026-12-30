@@ -120,7 +120,7 @@
     <string name="weekly_unlocks_unavailable">Desbloqueos no disponibles</string>
     <string name="chart_trend_title">Ritmo acumulado semanal</string>
     <string name="monthly_title">Consistencia mensual</string>
-    <string name="monthly_summary_limit">%1$s · %2$d de %3$d días dentro del límite</string>
+    <string name="monthly_summary_limit">%1$s · Límite: %2$s · %3$d de %4$d días en el límite</string>
     <string name="monthly_summary_nolimit">%1$s · define un límite diario en Ajustes</string>
     <string name="monthly_day_detail">Día %1$d: %2$s</string>
     <string name="monthly_legend_ok">● Dentro del límite</string>
