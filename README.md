@@ -1,35 +1,42 @@
 # Daily Usage
 
-Widget Android em tempo real que mostra o **tempo de tela do dia** (incluindo o tempo com a tela ligada sem nenhum app aberto) e a quantidade de **desbloqueios**. Ao tocar no widget, abre a lista de apps usados naquele dia com o tempo de cada um.
+Aplicativo Android e widget em tempo real para acompanhar seu **tempo de tela ligado**, **desbloqueios**, **períodos do dia** e **evolução semanal e mensal** — com todos os dados processados e salvos localmente no aparelho.
 
-Versão: **2.7** (definida no `AndroidManifest.xml`).
+Versão: **4.3** (definida no `AndroidManifest.xml`).
 
 ## Recursos
 
-- **Três tamanhos de widget** (todos redimensionáveis e com as mesmas informações: tempo total de tela, desbloqueios, tempo em apps, tempo sem app e barra de proporção):
-  - **Pequeno (2×1):** layout compacto em linha.
-  - **Médio (2×2):** layout equilibrado em duas colunas.
-  - **Grande (4×2):** layout expandido com cards separados.
-- **Personalização do widget:** o widget segue automaticamente o Modo Claro/Escuro do Android; toque em **Personalizar** dentro do app para ajustar opacidade (0%–100%), estilo da letra e tamanho da fonte, com prévia ao vivo.
-- **Aba Semanal com gráficos comparativos:** alterne entre as abas **Diário** e **Semanal** no topo do app para ver gráficos de barras dia a dia (Seg–Dom), curva de ritmo acumulado e barras comparativas por aplicativo entre duas semanas, além de receber uma notificação de resumo toda segunda-feira às 8h da manhã.
-- **Atualização em tempo real:** um serviço leve reage quando a tela liga, desliga ou é desbloqueada, e atualiza o widget na virada de cada minuto enquanto a tela está acesa. Com a tela apagada, não consome bateria.
-- **Tela de detalhes:** tempo total de tela, em apps, sem app, desbloqueios e lista ordenada por uso, com ícone, tempo e barra proporcional. As setas ‹ › navegam pelos últimos 7 dias. Tocar em um app abre as informações dele nas Configurações.
-- **Atualizador integrado:** na aba **Atualizar**, você pode buscar novas versões direto do GitHub Releases, acompanhar o download e instalar sem precisar abrir o navegador. Todos os dados de uso continuam sendo processados apenas no aparelho.
+- **Três tamanhos de widget** (redimensionáveis, com **Tempo de tela**, **Desbloqueios** e barra opcional de **Limite diário**):
+  - **Pequeno (2×1):** tempo total + pílula de desbloqueios + barra de limite.
+  - **Médio (2×2):** layout equilibrado com tempo em destaque, desbloqueios e limite.
+  - **Grande (4×2):** layout expandido com bloco lateral de desbloqueios.
+- **Limite diário com barra inteligente:** defina um limite (`2h` a `8h`) na aba **Configuração** para exibir no widget uma barra que muda de cor (**verde** < 50%, **amarela** 50–79%, **vermelha** ≥ 80%) e avisa quando o limite for excedido. Sem limite definido, o widget permanece limpo.
+- **Aba Diário:** mostra o tempo total de tela ligada, **1º desbloqueio do dia**, distribuição por **períodos do dia** (Madrugada, Manhã, Tarde, Noite), quantidade de desbloqueios e lista de apps usados (toque em um app para abrir as informações dele no Android).
+- **Aba Semanal:**
+  - Comparação justa pelo mesmo período da semana anterior (ex.: Seg–Ter vs Seg–Ter), além do total da semana anterior completa e destaque de **Pico** e **Mínimo**.
+  - Gráficos de barras interativos (toque nas barras para destacar e ver o valor exato) para **Uso por dia** e **Desbloqueios por dia**, além da curva de **Ritmo acumulado**.
+  - **Consistência no mês** (quando há limite definido): grade mensal estilo GitHub destacando os dias em que você ficou dentro do limite (persistida por mês inteiro com reset automático na virada do mês).
+  - Histórico local persistente ([`UsageHistory.java`](app/src/main/java/com/dailyusage/UsageHistory.java)) e fallback semanal do sistema.
+- **Aba Configuração:**
+  - **Aparência e idioma:** tema (**Automático**, **Claro**, **Escuro**) e idioma (**Automático**, **Português**, **English**, **Español**, **Français**).
+  - **Notificações:** controle independente para avisos de **novas atualizações** (verificação a cada ~15 min usando `ETag`/`304`, sem gastar o limite da API do GitHub) e **resumo semanal** (toda segunda-feira às 8h).
+  - **Personalização do widget:** prévia ao vivo alternando entre os 3 tamanhos (`2×1`, `2×2`, `4×2`), opacidade (padrão 85%), estilo de fonte, tamanho da letra e botão para **adicionar o widget direto à tela inicial**.
+- **Atualizador integrado:** na aba **Atualizar**, busca novas versões no GitHub Releases, baixa e instala o APK direto pelo app.
+- **Aba Sobre:** informações do projeto, privacidade e link de apoio via **Buy Me a Coffee**.
 
 ## Instalar e ativar
 
-1. Baixe `DailyUsage.apk` e instale em um celular com Android 8.0 ou superior.
-2. Abra o **Daily Usage** e toque em **Conceder acesso**. Ative o app em *Acesso ao uso* (*Acesso a dados de uso*).
-3. Na tela inicial, toque e segure em uma área vazia → **Widgets** → **Daily Usage** e escolha o tamanho desejado (**Pequeno 2×1**, **Médio 2×2** ou **Grande 4×2**).
+1. Baixe `DailyUsage.apk` nos [Releases](https://github.com/comrn0n/DailyUsage/releases) e instale em um celular com Android 8.0 ou superior.
+2. Abra o **Daily Usage** — o guia inicial explica o app, facilita a concessão de **Acesso ao uso** e permite já adicionar o widget à tela inicial.
+3. Você também pode adicionar ou personalizar widgets a qualquer momento na aba **Configuração** (ou segurando em uma área vazia da tela inicial → **Widgets** → **Daily Usage**).
 
-> **Nota:** Para manter a atualização em tempo real sem ser encerrado pelo Android, o sistema exibe uma notificação discreta de prioridade mínima ("Daily Usage ativo"). Você pode ocultá-la nas configurações de notificação do app sem afetar o funcionamento.
+> **Nota:** Para manter a atualização em tempo real sem ser encerrado pelo Android, o sistema exibe uma notificação discreta de prioridade mínima ("Daily Usage ativo"). Você pode ocultá-la nas configurações de notificação do sistema sem afetar o funcionamento.
 
 ## Como o tempo é calculado
 
-- **Tempo de tela:** calculado pelos eventos `SCREEN_INTERACTIVE` / `SCREEN_NON_INTERACTIVE` do `UsageStatsManager` desde a meia-noite local.
-- **Em apps:** soma do tempo em primeiro plano dos apps (launchers e interface do sistema ficam de fora).
-- **Sem app:** diferença entre o tempo de tela ligada e o tempo em apps (tela inicial, tela de bloqueio, gaveta de apps, notificações).
-- **Desbloqueios:** contagem dos eventos de desbloqueio (`KEYGUARD_HIDDEN`), ou ativações da tela caso não haja bloqueio de tela configurado.
+- **Tempo de tela:** calculado pelos eventos do `UsageStatsManager` (incluindo leitura de estado pré-meia-noite para evitar contagens falsas com a tela desligada).
+- **Apps:** soma do tempo em primeiro plano dos aplicativos (launchers e interface do sistema ficam de fora).
+- **Desbloqueios:** contagem de `KEYGUARD_HIDDEN` (ou ativações de tela quando não há bloqueio configurado).
 
 ## Compilar
 
