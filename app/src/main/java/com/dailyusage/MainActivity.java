@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
     private TextView weekTitleText, weeklyPeriodSub, weeklyStatus;
     private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyCurUnlocks, weeklyPrevTotal, weeklyPrevAvg, weeklyPrevUnlocks, weeklyPrevFullTotal, weeklyPeakMin, weeklyEmpty;
     private TextView monthlySummaryText, monthlyLegendOk, monthlyDayDetail;
-    private View prevWeekBtn, nextWeekBtn;
+    private View prevWeekBtn, nextWeekBtn, monthlyCard;
     private WeeklyBarChartView barChart, unlocksChart;
     private WeeklyTrendChartView trendChart;
     private MonthlyHeatmapView monthlyHeatmap;
@@ -189,6 +189,7 @@ public class MainActivity extends Activity {
         barChart = findViewById(R.id.chart_daily_bars);
         unlocksChart = findViewById(R.id.chart_daily_unlocks);
         trendChart = findViewById(R.id.chart_weekly_trend);
+        monthlyCard = findViewById(R.id.monthly_card);
         monthlySummaryText = findViewById(R.id.monthly_summary_text);
         monthlyLegendOk = findViewById(R.id.monthly_legend_ok);
         monthlyDayDetail = findViewById(R.id.monthly_day_detail);
@@ -810,9 +811,17 @@ public class MainActivity extends Activity {
     }
 
     private void renderMonthlyHeatmap(UsageCalculator.MonthHeatmap hm) {
-        if (hm == null) return;
+        if (hm == null) {
+            monthlyCard.setVisibility(View.GONE);
+            return;
+        }
         int limitMin = AppPrefs.getDailyGoalMinutes(this);
-        long limitMs = limitMin > 0 ? limitMin * 60_000L : 0L;
+        if (limitMin <= 0) {
+            monthlyCard.setVisibility(View.GONE);
+            return;
+        }
+        monthlyCard.setVisibility(View.VISIBLE);
+        long limitMs = limitMin * 60_000L;
         monthlyHeatmap.setData(hm, limitMs);
         monthlyDayDetail.setVisibility(View.GONE);
 
@@ -821,22 +830,17 @@ public class MainActivity extends Activity {
             monthName = monthName.substring(0, 1).toUpperCase(Locale.getDefault()) + monthName.substring(1);
         }
 
-        if (limitMs > 0) {
-            int okDays = 0;
-            for (int d = 1; d <= hm.todayDay; d++) {
-                if (hm.dayScreenMs[d] > 0 && hm.dayScreenMs[d] <= limitMs) okDays++;
-            }
-            monthlyLegendOk.setVisibility(View.VISIBLE);
-            monthlySummaryText.setText(getString(
-                    R.string.monthly_summary_limit,
-                    monthName,
-                    UsageCalculator.formatDuration(limitMs),
-                    okDays,
-                    hm.todayDay));
-        } else {
-            monthlyLegendOk.setVisibility(View.GONE);
-            monthlySummaryText.setText(getString(R.string.monthly_summary_nolimit, monthName));
+        int okDays = 0;
+        for (int d = 1; d <= hm.todayDay; d++) {
+            if (hm.dayScreenMs[d] > 0 && hm.dayScreenMs[d] <= limitMs) okDays++;
         }
+        monthlyLegendOk.setVisibility(View.VISIBLE);
+        monthlySummaryText.setText(getString(
+                R.string.monthly_summary_limit,
+                monthName,
+                UsageCalculator.formatDuration(limitMs),
+                okDays,
+                hm.todayDay));
     }
 
     private void initSettingsTab() {
