@@ -725,6 +725,63 @@
                         android:layout_marginTop="8dp" />
                 </LinearLayout>
 
+                <!-- Consistência no mês (estilo contribuições do GitHub) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/card_bg"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/monthly_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/monthly_legend_ok"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/monthly_legend_ok"
+                            android:textColor="@color/accent"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/monthly_summary_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+
+                    <com.dailyusage.MonthlyHeatmapView
+                        android:id="@+id/monthly_heatmap"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp" />
+
+                    <TextView
+                        android:id="@+id/monthly_day_detail"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
                 <!-- Comparativo por aplicativo -->
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -994,19 +1051,53 @@
                     android:textColor="@color/text_primary"
                     android:textSize="15sp" />
 
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/settings_widget_size_group"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
                 <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:background="@drawable/preview_backdrop"
-                    android:padding="18dp">
+                    android:padding="16dp">
 
                     <FrameLayout
+                        android:id="@+id/preview_widget_small"
+                        android:layout_width="184dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:visibility="gone">
+
+                        <include layout="@layout/widget_small" />
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:id="@+id/preview_widget_medium"
                         android:layout_width="184dp"
                         android:layout_height="wrap_content"
                         android:layout_gravity="center">
 
                         <include layout="@layout/widget_medium" />
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:id="@+id/preview_widget_large"
+                        android:layout_width="280dp"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:visibility="gone">
+
+                        <include layout="@layout/widget_large" />
                     </FrameLayout>
                 </FrameLayout>
 
@@ -1089,38 +1180,11 @@
                     android:layout_marginTop="14dp"
                     android:text="@string/reset_defaults" />
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginTop="14dp"
-                    android:background="@color/track" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="@string/widget_add_home_label"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12.5sp" />
-
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:scrollbars="none">
-
-                    <LinearLayout
-                        android:id="@+id/settings_widget_size_group"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
-
                 <Button
                     android:id="@+id/settings_pin_widget_btn"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/widget_pin_btn" />
             </LinearLayout>
         </LinearLayout>

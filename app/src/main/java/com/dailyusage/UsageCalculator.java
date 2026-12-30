@@ -108,6 +108,14 @@ public final class UsageCalculator {
         public final List<WeeklyAppUsage> apps = new ArrayList<>();
     }
 
+    public static final class MonthHeatmap {
+        public long monthStartMs;
+        public int daysInMonth;
+        public int firstDayDow; // 0 = Seg .. 6 = Dom
+        public int todayDay;
+        public final long[] dayScreenMs = new long[32]; // 1-indexed
+    }
+
     public static final class DayUsage {
         /** Soma do tempo em apps (sem launcher e interface do sistema). */
         public long totalMs;
@@ -701,6 +709,38 @@ public final class UsageCalculator {
             @Override public int compare(WeeklyAppUsage a, WeeklyAppUsage b) { return Long.compare(b.currentMs, a.currentMs); }
         });
         return summary;
+    }
+
+    /** Coleta o tempo de tela diário de todos os dias do mês atual até hoje (usando histórico local + eventos recentes). */
+    public static MonthHeatmap computeMonthHeatmap(Context ctx) {
+        MonthHeatmap hm = new MonthHeatmap();
+        Calendar cal = Calendar.getInstance();
+        hm.todayDay = cal.get(Calendar.DAY_OF_MONTH);
+        hm.daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+        cal.set(Calendar.DAY_OF_MONTH, 1);
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        hm.monthStartMs = cal.getTimeInMillis();
+        hm.firstDayDow = mondayDayIndex(hm.monthStartMs);
+
+        for (int day = 1; day <= hm.todayDay; day++) {
+            int offsetDays = day - hm.todayDay; // 0 para hoje, negativo para dias anteriores
+            if (offsetDays == 0) {
+                hm.dayScreenMs[day] = computeDay(ctx, 0, false).screenOnMs;
+            } else {
+                long dayStart = startOfDay(offsetDays);
+                UsageHistory.SavedDay saved = UsageHistory.loadDay(ctx, dayStart);
+                if (saved != null && Math.max(saved.screenOnMs, saved.totalMs) > 0) {
+                    hm.dayScreenMs[day] = Math.max(saved.screenOnMs, saved.totalMs);
+                } else if (offsetDays >= -9) {
+                    hm.dayScreenMs[day] = computeDay(ctx, offsetDays, false).screenOnMs;
+                }
+            }
+        }
+        return hm;
     }
 
     private static Map<String, Long> computeDayAppTotals(

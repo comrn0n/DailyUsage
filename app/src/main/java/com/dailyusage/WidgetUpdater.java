@@ -103,8 +103,7 @@ final class WidgetUpdater {
                 v.setViewVisibility(R.id.w_goal_text, View.GONE);
             } else {
                 v.setViewVisibility(R.id.w_goal_text, View.VISIBLE);
-                int textColor = exceeded ? 0xFFEF4444 : context.getColor(R.color.widget_text_secondary);
-                v.setTextColor(R.id.w_goal_text, textColor);
+                v.setTextColor(R.id.w_goal_text, context.getColor(R.color.widget_text_secondary));
                 String msg = exceeded
                         ? context.getString(
                                 layout == R.layout.widget_small ? R.string.widget_limit_exceeded_short : R.string.widget_limit_exceeded,

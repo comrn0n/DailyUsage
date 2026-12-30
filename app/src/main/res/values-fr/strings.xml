@@ -119,6 +119,12 @@
     <string name="weekly_unlocks_summary">%1$d déverrouillages (%2$d/j)</string>
     <string name="weekly_unlocks_unavailable">Déverrouillages indisponibles</string>
     <string name="chart_trend_title">Rythme cumulé de la semaine</string>
+    <string name="monthly_title">Régularité mensuelle</string>
+    <string name="monthly_summary_limit">%1$s · %2$d sur %3$d jours dans la limite</string>
+    <string name="monthly_summary_nolimit">%1$s · définissez une limite dans Réglages</string>
+    <string name="monthly_day_detail">Jour %1$d : %2$s</string>
+    <string name="monthly_legend_ok">● Dans la limite</string>
+    <string name="monthly_legend_over">● Au-dessus</string>
     <string name="chart_apps_title">Comparatif par application</string>
     <string name="chart_apps_sub">Barre du haut : sélectionnée · Bas : précédente</string>
     <string name="legend_selected">● Sélectionnée</string>

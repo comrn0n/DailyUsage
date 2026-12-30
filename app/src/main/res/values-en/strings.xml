@@ -119,6 +119,12 @@
     <string name="weekly_unlocks_summary">%1$d unlocks (%2$d/day)</string>
     <string name="weekly_unlocks_unavailable">Unlocks unavailable</string>
     <string name="chart_trend_title">Cumulative weekly pace</string>
+    <string name="monthly_title">Monthly consistency</string>
+    <string name="monthly_summary_limit">%1$s · %2$d of %3$d days within limit</string>
+    <string name="monthly_summary_nolimit">%1$s · set a daily limit in Settings</string>
+    <string name="monthly_day_detail">Day %1$d: %2$s</string>
+    <string name="monthly_legend_ok">● Within limit</string>
+    <string name="monthly_legend_over">● Over limit</string>
     <string name="chart_apps_title">App comparison</string>
     <string name="chart_apps_sub">Top bar: selected week · Bottom: previous</string>
     <string name="legend_selected">● Selected</string>

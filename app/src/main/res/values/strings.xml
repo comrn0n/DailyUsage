@@ -119,6 +119,12 @@
     <string name="weekly_unlocks_summary">%1$d desbloqueios (%2$d/dia)</string>
     <string name="weekly_unlocks_unavailable">Desbloqueios indisponíveis</string>
     <string name="chart_trend_title">Ritmo acumulado na semana</string>
+    <string name="monthly_title">Consistência no mês</string>
+    <string name="monthly_summary_limit">%1$s · %2$d de %3$d dias dentro do limite</string>
+    <string name="monthly_summary_nolimit">%1$s · defina um limite diário em Configuração</string>
+    <string name="monthly_day_detail">Dia %1$d: %2$s</string>
+    <string name="monthly_legend_ok">● Dentro do limite</string>
+    <string name="monthly_legend_over">● Acima do limite</string>
     <string name="chart_apps_title">Comparativo por aplicativo</string>
     <string name="chart_apps_sub">Barra superior: semana selecionada · Inferior: anterior</string>
     <string name="legend_selected">● Selecionada</string>

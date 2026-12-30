@@ -95,18 +95,17 @@ public class MainActivity extends Activity {
     private int selectedWidgetSize = 1; // 0=Pequeno, 1=Médio, 2=Grande
     private AlertDialog onboardingDialog;
     private boolean onboardingWaitingPerm = false;
-    private ImageView previewBg, previewDot, previewIcUnlock, previewPillUnlocks;
-    private View previewGoalBarWrap;
-    private ProgressBar previewGoalBarGreen, previewGoalBarYellow, previewGoalBarRed;
-    private TextView previewTitle, previewTotal, previewUnlocks, previewUnlocksLabel, previewGoalText;
+    private View previewWidgetSmall, previewWidgetMedium, previewWidgetLarge;
     private UsageCalculator.DayUsage lastSampleDay;
 
     // Aba Semanal
     private TextView weekTitleText, weeklyPeriodSub, weeklyStatus;
     private TextView weeklyCurLabel, weeklyCurTotal, weeklyCurAvg, weeklyCurUnlocks, weeklyPrevTotal, weeklyPrevAvg, weeklyPrevUnlocks, weeklyPrevFullTotal, weeklyPeakMin, weeklyEmpty;
+    private TextView monthlySummaryText, monthlyLegendOk, monthlyDayDetail;
     private View prevWeekBtn, nextWeekBtn;
     private WeeklyBarChartView barChart, unlocksChart;
     private WeeklyTrendChartView trendChart;
+    private MonthlyHeatmapView monthlyHeatmap;
     private LinearLayout weeklyAppsContainer;
 
     @Override
@@ -190,6 +189,20 @@ public class MainActivity extends Activity {
         barChart = findViewById(R.id.chart_daily_bars);
         unlocksChart = findViewById(R.id.chart_daily_unlocks);
         trendChart = findViewById(R.id.chart_weekly_trend);
+        monthlySummaryText = findViewById(R.id.monthly_summary_text);
+        monthlyLegendOk = findViewById(R.id.monthly_legend_ok);
+        monthlyDayDetail = findViewById(R.id.monthly_day_detail);
+        monthlyHeatmap = findViewById(R.id.monthly_heatmap);
+        monthlyHeatmap.setOnDaySelectedListener(new MonthlyHeatmapView.OnDaySelectedListener() {
+            @Override public void onDaySelected(int dayOfMonth, long screenMs) {
+                if (dayOfMonth <= 0) {
+                    monthlyDayDetail.setVisibility(View.GONE);
+                } else {
+                    monthlyDayDetail.setVisibility(View.VISIBLE);
+                    monthlyDayDetail.setText(getString(R.string.monthly_day_detail, dayOfMonth, UsageCalculator.formatDuration(screenMs)));
+                }
+            }
+        });
         weeklyAppsContainer = findViewById(R.id.weekly_apps_container);
 
         tabDaily.setOnClickListener(new View.OnClickListener() {
@@ -578,10 +591,12 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() {
             @Override public void run() {
                 final UsageCalculator.WeeklySummary data = UsageCalculator.computeWeekly(getApplicationContext(), wOff, true);
+                final UsageCalculator.MonthHeatmap heatmap = UsageCalculator.computeMonthHeatmap(getApplicationContext());
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (myRequest != weeklyRequestId || isFinishing()) return;
                         renderWeekly(data);
+                        renderMonthlyHeatmap(heatmap);
                     }
                 });
             }
@@ -794,6 +809,31 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void renderMonthlyHeatmap(UsageCalculator.MonthHeatmap hm) {
+        if (hm == null) return;
+        int limitMin = AppPrefs.getDailyGoalMinutes(this);
+        long limitMs = limitMin > 0 ? limitMin * 60_000L : 0L;
+        monthlyHeatmap.setData(hm, limitMs);
+        monthlyDayDetail.setVisibility(View.GONE);
+
+        String monthName = new SimpleDateFormat("MMMM", Locale.getDefault()).format(new Date(hm.monthStartMs));
+        if (!monthName.isEmpty()) {
+            monthName = monthName.substring(0, 1).toUpperCase(Locale.getDefault()) + monthName.substring(1);
+        }
+
+        if (limitMs > 0) {
+            int okDays = 0;
+            for (int d = 1; d <= hm.todayDay; d++) {
+                if (hm.dayScreenMs[d] > 0 && hm.dayScreenMs[d] <= limitMs) okDays++;
+            }
+            monthlyLegendOk.setVisibility(View.VISIBLE);
+            monthlySummaryText.setText(getString(R.string.monthly_summary_limit, monthName, okDays, hm.todayDay));
+        } else {
+            monthlyLegendOk.setVisibility(View.GONE);
+            monthlySummaryText.setText(getString(R.string.monthly_summary_nolimit, monthName));
+        }
+    }
+
     private void initSettingsTab() {
         themeGroup = findViewById(R.id.theme_group);
         langGroup = findViewById(R.id.lang_group);
@@ -806,20 +846,9 @@ public class MainActivity extends Activity {
         settingsOpacityValue = findViewById(R.id.settings_opacity_value);
         settingsOpacitySeek = findViewById(R.id.settings_opacity_seek);
 
-        View previewRoot = settingsContainer;
-        previewBg = previewRoot.findViewById(R.id.w_bg);
-        previewDot = previewRoot.findViewById(R.id.w_dot);
-        previewIcUnlock = previewRoot.findViewById(R.id.w_ic_unlock);
-        previewPillUnlocks = previewRoot.findViewById(R.id.w_pill_unlocks);
-        previewTitle = previewRoot.findViewById(R.id.w_title);
-        previewTotal = previewRoot.findViewById(R.id.w_total);
-        previewUnlocks = previewRoot.findViewById(R.id.w_unlocks);
-        previewUnlocksLabel = previewRoot.findViewById(R.id.w_unlocks_label);
-        previewGoalText = previewRoot.findViewById(R.id.w_goal_text);
-        previewGoalBarWrap = previewRoot.findViewById(R.id.w_goal_bar_wrap);
-        previewGoalBarGreen = previewRoot.findViewById(R.id.w_goal_bar_green);
-        previewGoalBarYellow = previewRoot.findViewById(R.id.w_goal_bar_yellow);
-        previewGoalBarRed = previewRoot.findViewById(R.id.w_goal_bar_red);
+        previewWidgetSmall = findViewById(R.id.preview_widget_small);
+        previewWidgetMedium = findViewById(R.id.preview_widget_medium);
+        previewWidgetLarge = findViewById(R.id.preview_widget_large);
 
         settingsOpacitySeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -1048,6 +1077,7 @@ public class MainActivity extends Activity {
             @Override public void onClick(int index) {
                 selectedWidgetSize = index;
                 refreshSettingsTab();
+                applyWidgetPreview(false);
             }
         });
 
@@ -1104,43 +1134,6 @@ public class MainActivity extends Activity {
     }
 
     private void applyWidgetPreview(boolean updateRemote) {
-        switchNotifUpdate.setOnCheckedChangeListener(null);
-        switchNotifUpdate.setChecked(AppPrefs.isUpdateNotifEnabled(this));
-        switchNotifUpdate.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                AppPrefs.setUpdateNotifEnabled(MainActivity.this, isChecked);
-                if (isChecked) maybeRequestNotificationPermission();
-                UpdateCheckReceiver.schedule(MainActivity.this);
-                if (isChecked) UpdateCheckReceiver.checkIfDueAsync(MainActivity.this);
-            }
-        });
-
-        switchNotifWeekly.setOnCheckedChangeListener(null);
-        switchNotifWeekly.setChecked(AppPrefs.isWeeklyNotifEnabled(this));
-        switchNotifWeekly.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                AppPrefs.setWeeklyNotifEnabled(MainActivity.this, isChecked);
-                if (isChecked) maybeRequestNotificationPermission();
-                WeeklyReportReceiver.scheduleNext(MainActivity.this);
-            }
-        });
-
-        int curGoal = AppPrefs.getDailyGoalMinutes(this);
-        String[] goalLabels = new String[GOAL_OPTIONS_MIN.length];
-        int curGoalIdx = 0;
-        for (int i = 0; i < GOAL_OPTIONS_MIN.length; i++) {
-            int m = GOAL_OPTIONS_MIN[i];
-            goalLabels[i] = m == 0 ? getString(R.string.goal_none) : (m / 60) + "h";
-            if (m == curGoal) curGoalIdx = i;
-        }
-        buildSettingsChips(settingsGoalGroup, goalLabels, curGoalIdx, new ChipClick() {
-            @Override public void onClick(int index) {
-                AppPrefs.setDailyGoalMinutes(MainActivity.this, GOAL_OPTIONS_MIN[index]);
-                refreshSettingsTab();
-                applyWidgetPreview(true);
-            }
-        });
-
         WidgetPrefs prefs = WidgetPrefs.load(this);
         int primary = getColor(R.color.widget_text_primary);
         int secondary = getColor(R.color.widget_text_secondary);
@@ -1148,27 +1141,69 @@ public class MainActivity extends Activity {
         float s = prefs.scaleFactor();
         Typeface tf = prefs.previewTypeface();
 
-        previewBg.setColorFilter(getColor(R.color.widget_bg));
-        previewBg.setImageAlpha(prefs.bgAlpha);
-        previewDot.setColorFilter(accent);
-        previewIcUnlock.setColorFilter(accent);
-        previewPillUnlocks.setColorFilter(getColor(R.color.widget_pill));
+        previewWidgetSmall.setVisibility(selectedWidgetSize == 0 ? View.VISIBLE : View.GONE);
+        previewWidgetMedium.setVisibility(selectedWidgetSize == 1 ? View.VISIBLE : View.GONE);
+        previewWidgetLarge.setVisibility(selectedWidgetSize == 2 ? View.VISIBLE : View.GONE);
+
+        View activeRoot = selectedWidgetSize == 0 ? previewWidgetSmall
+                : (selectedWidgetSize == 2 ? previewWidgetLarge : previewWidgetMedium);
+
+        ImageView pBg = activeRoot.findViewById(R.id.w_bg);
+        ImageView pDot = activeRoot.findViewById(R.id.w_dot);
+        ImageView pIcUnlock = activeRoot.findViewById(R.id.w_ic_unlock);
+        ImageView pPillUnlocks = activeRoot.findViewById(R.id.w_pill_unlocks);
+        TextView pTitle = activeRoot.findViewById(R.id.w_title);
+        TextView pTotal = activeRoot.findViewById(R.id.w_total);
+        TextView pUnlocks = activeRoot.findViewById(R.id.w_unlocks);
+        TextView pUnlocksLabel = activeRoot.findViewById(R.id.w_unlocks_label);
+        TextView pGoalText = activeRoot.findViewById(R.id.w_goal_text);
+        View pGoalBarWrap = activeRoot.findViewById(R.id.w_goal_bar_wrap);
+        ProgressBar pGoalBarGreen = activeRoot.findViewById(R.id.w_goal_bar_green);
+        ProgressBar pGoalBarYellow = activeRoot.findViewById(R.id.w_goal_bar_yellow);
+        ProgressBar pGoalBarRed = activeRoot.findViewById(R.id.w_goal_bar_red);
+
+        pBg.setColorFilter(getColor(R.color.widget_bg));
+        pBg.setImageAlpha(prefs.bgAlpha);
+        pDot.setColorFilter(accent);
+        pIcUnlock.setColorFilter(accent);
+        pPillUnlocks.setColorFilter(getColor(R.color.widget_pill));
 
         long totalMs = lastSampleDay != null ? lastSampleDay.screenOnMs : 2 * 3600_000L + 15 * 60_000L;
         int unlocks = lastSampleDay != null ? lastSampleDay.unlocks : 18;
 
-        previewTotal.setText(UsageCalculator.formatDuration(totalMs));
-        previewUnlocks.setText(String.valueOf(unlocks));
+        pTotal.setText(UsageCalculator.formatDuration(totalMs));
+        pUnlocks.setText(String.valueOf(unlocks));
 
-        TextView[] primaries = { previewTotal, previewUnlocks };
-        for (TextView tv : primaries) { tv.setTextColor(primary); tv.setTypeface(tf); }
-        TextView[] secondaries = { previewTitle, previewUnlocksLabel };
-        for (TextView tv : secondaries) { tv.setTextColor(secondary); tv.setTypeface(tf); }
+        pTotal.setTextColor(primary);
+        pTotal.setTypeface(tf);
+        pUnlocks.setTextColor(primary);
+        pUnlocks.setTypeface(tf);
+        pTitle.setTextColor(secondary);
+        pTitle.setTypeface(tf);
 
-        previewTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-        previewTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * s);
-        previewUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s);
-        previewUnlocksLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
+        if (selectedWidgetSize == 0) {
+            pTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f * s);
+            pTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f * s);
+            pUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
+        } else if (selectedWidgetSize == 1) {
+            pTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            pTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * s);
+            pUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s);
+            if (pUnlocksLabel != null) {
+                pUnlocksLabel.setTextColor(secondary);
+                pUnlocksLabel.setTypeface(tf);
+                pUnlocksLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
+            }
+        } else {
+            pTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
+            pTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34f * s);
+            pUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f * s);
+            if (pUnlocksLabel != null) {
+                pUnlocksLabel.setTextColor(secondary);
+                pUnlocksLabel.setTypeface(tf);
+                pUnlocksLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f * s);
+            }
+        }
 
         int limitMin = AppPrefs.getDailyGoalMinutes(this);
         if (limitMin > 0) {
@@ -1177,24 +1212,30 @@ public class MainActivity extends Activity {
             int progress = Math.min(1000, (int) (totalMs * 1000 / limitMs));
             boolean exceeded = totalMs > limitMs;
 
-            previewGoalText.setVisibility(View.VISIBLE);
-            previewGoalBarWrap.setVisibility(View.VISIBLE);
-            previewGoalText.setTextColor(exceeded ? 0xFFEF4444 : secondary);
-            previewGoalText.setTypeface(tf);
-            previewGoalText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-            previewGoalText.setText(exceeded
-                    ? getString(R.string.widget_limit_exceeded, UsageCalculator.formatDuration(totalMs - limitMs))
-                    : getString(R.string.widget_limit_label, UsageCalculator.formatDuration(limitMs)));
-
-            previewGoalBarGreen.setVisibility(ratio < 0.50 ? View.VISIBLE : View.GONE);
-            previewGoalBarYellow.setVisibility(ratio >= 0.50 && ratio < 0.80 ? View.VISIBLE : View.GONE);
-            previewGoalBarRed.setVisibility(ratio >= 0.80 ? View.VISIBLE : View.GONE);
-            ProgressBar activeBar = ratio < 0.50 ? previewGoalBarGreen
-                    : (ratio < 0.80 ? previewGoalBarYellow : previewGoalBarRed);
+            pGoalBarWrap.setVisibility(View.VISIBLE);
+            pGoalBarGreen.setVisibility(ratio < 0.50 ? View.VISIBLE : View.GONE);
+            pGoalBarYellow.setVisibility(ratio >= 0.50 && ratio < 0.80 ? View.VISIBLE : View.GONE);
+            pGoalBarRed.setVisibility(ratio >= 0.80 ? View.VISIBLE : View.GONE);
+            ProgressBar activeBar = ratio < 0.50 ? pGoalBarGreen
+                    : (ratio < 0.80 ? pGoalBarYellow : pGoalBarRed);
             activeBar.setProgress(progress);
+
+            if (selectedWidgetSize == 0 && !exceeded) {
+                pGoalText.setVisibility(View.GONE);
+            } else {
+                pGoalText.setVisibility(View.VISIBLE);
+                pGoalText.setTextColor(secondary);
+                pGoalText.setTypeface(tf);
+                float baseSp = selectedWidgetSize == 2 ? 10.5f : (selectedWidgetSize == 1 ? 10f : 9f);
+                pGoalText.setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * s);
+                pGoalText.setText(exceeded
+                        ? getString(selectedWidgetSize == 0 ? R.string.widget_limit_exceeded_short : R.string.widget_limit_exceeded,
+                                UsageCalculator.formatDuration(totalMs - limitMs))
+                        : getString(R.string.widget_limit_label, UsageCalculator.formatDuration(limitMs)));
+            }
         } else {
-            previewGoalText.setVisibility(View.GONE);
-            previewGoalBarWrap.setVisibility(View.GONE);
+            pGoalText.setVisibility(View.GONE);
+            pGoalBarWrap.setVisibility(View.GONE);
         }
 
         if (updateRemote) {
