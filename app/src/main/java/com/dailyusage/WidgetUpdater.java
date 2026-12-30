@@ -82,11 +82,6 @@ final class WidgetUpdater {
 
         setText(v, R.id.w_total, UsageCalculator.formatDuration(day.screenOnMs), prefs);
         setText(v, R.id.w_unlocks, String.valueOf(day.unlocks), prefs);
-        setText(v, R.id.w_apps, UsageCalculator.formatDuration(day.totalMs), prefs);
-        setText(v, R.id.w_outside, UsageCalculator.formatDuration(day.outsideAppsMs()), prefs);
-
-        int share = day.screenOnMs > 0 ? (int) (day.totalMs * 1000 / day.screenOnMs) : 0;
-        v.setProgressBar(R.id.w_bar, 1000, share, false);
         return v;
     }
 
@@ -109,45 +104,27 @@ final class WidgetUpdater {
         v.setTextColor(R.id.w_total, primary);
         v.setTextColor(R.id.w_message, secondary);
         v.setTextColor(R.id.w_unlocks, primary);
-        v.setTextColor(R.id.w_apps, primary);
-        v.setTextColor(R.id.w_outside, primary);
-        v.setTextColor(R.id.w_apps_label, secondary);
-        v.setTextColor(R.id.w_outside_label, secondary);
 
         setText(v, R.id.w_title, ctx.getString(layout == R.layout.widget_large ? R.string.widget_title_today : R.string.widget_title), prefs);
-        setText(v, R.id.w_apps_label, ctx.getString(R.string.widget_in_apps), prefs);
-        setText(v, R.id.w_outside_label, ctx.getString(R.string.widget_outside_apps), prefs);
 
         if (layout == R.layout.widget_small) {
-            v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, 9f * s);
-            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 21f * s);
-            v.setTextViewTextSize(R.id.w_unlocks, TypedValue.COMPLEX_UNIT_SP, 10f * s);
-            v.setTextViewTextSize(R.id.w_apps_label, TypedValue.COMPLEX_UNIT_SP, 9f * s);
-            v.setTextViewTextSize(R.id.w_apps, TypedValue.COMPLEX_UNIT_SP, 10f * s);
-            v.setTextViewTextSize(R.id.w_outside_label, TypedValue.COMPLEX_UNIT_SP, 9f * s);
-            v.setTextViewTextSize(R.id.w_outside, TypedValue.COMPLEX_UNIT_SP, 10f * s);
-        } else if (layout == R.layout.widget_medium) {
-            v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, 10f * s);
-            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 27f * s);
+            v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, 9.5f * s);
+            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 23f * s);
             v.setTextViewTextSize(R.id.w_unlocks, TypedValue.COMPLEX_UNIT_SP, 11f * s);
-            v.setTextViewTextSize(R.id.w_apps_label, TypedValue.COMPLEX_UNIT_SP, 10f * s);
-            v.setTextViewTextSize(R.id.w_apps, TypedValue.COMPLEX_UNIT_SP, 12f * s);
-            v.setTextViewTextSize(R.id.w_outside_label, TypedValue.COMPLEX_UNIT_SP, 10f * s);
-            v.setTextViewTextSize(R.id.w_outside, TypedValue.COMPLEX_UNIT_SP, 12f * s);
-        } else {
-            v.setInt(R.id.w_pill_apps, "setColorFilter", pillBg);
-            v.setInt(R.id.w_pill_outside, "setColorFilter", pillBg);
+        } else if (layout == R.layout.widget_medium) {
             v.setTextColor(R.id.w_unlocks_label, secondary);
             setText(v, R.id.w_unlocks_label, ctx.getString(R.string.widget_unlocks_label), prefs);
-
+            v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, 10f * s);
+            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 30f * s);
+            v.setTextViewTextSize(R.id.w_unlocks, TypedValue.COMPLEX_UNIT_SP, 13f * s);
+            v.setTextViewTextSize(R.id.w_unlocks_label, TypedValue.COMPLEX_UNIT_SP, 11f * s);
+        } else {
+            v.setTextColor(R.id.w_unlocks_label, secondary);
+            setText(v, R.id.w_unlocks_label, ctx.getString(R.string.widget_unlocks_label), prefs);
             v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, 11f * s);
-            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 31f * s);
-            v.setTextViewTextSize(R.id.w_unlocks, TypedValue.COMPLEX_UNIT_SP, 18f * s);
-            v.setTextViewTextSize(R.id.w_unlocks_label, TypedValue.COMPLEX_UNIT_SP, 10f * s);
-            v.setTextViewTextSize(R.id.w_apps_label, TypedValue.COMPLEX_UNIT_SP, 11f * s);
-            v.setTextViewTextSize(R.id.w_apps, TypedValue.COMPLEX_UNIT_SP, 13f * s);
-            v.setTextViewTextSize(R.id.w_outside_label, TypedValue.COMPLEX_UNIT_SP, 11f * s);
-            v.setTextViewTextSize(R.id.w_outside, TypedValue.COMPLEX_UNIT_SP, 13f * s);
+            v.setTextViewTextSize(R.id.w_total, TypedValue.COMPLEX_UNIT_SP, 34f * s);
+            v.setTextViewTextSize(R.id.w_unlocks, TypedValue.COMPLEX_UNIT_SP, 19f * s);
+            v.setTextViewTextSize(R.id.w_unlocks_label, TypedValue.COMPLEX_UNIT_SP, 10.5f * s);
         }
     }
 

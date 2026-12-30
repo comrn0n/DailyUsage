@@ -95,8 +95,7 @@ public class MainActivity extends Activity {
     private AlertDialog onboardingDialog;
     private boolean onboardingWaitingPerm = false;
     private ImageView previewBg, previewDot, previewIcUnlock, previewPillUnlocks;
-    private ProgressBar previewBar;
-    private TextView previewTitle, previewTotal, previewUnlocks, previewAppsLabel, previewApps, previewOutsideLabel, previewOutside;
+    private TextView previewTitle, previewTotal, previewUnlocks, previewUnlocksLabel;
     private UsageCalculator.DayUsage lastSampleDay;
 
     // Aba Semanal
@@ -541,7 +540,7 @@ public class MainActivity extends Activity {
                         totalText.setText(UsageCalculator.formatDuration(day.screenOnMs));
                         String appsUsed = getResources().getQuantityString(R.plurals.apps_used, day.apps.size(), day.apps.size());
                         String unlocks = getResources().getQuantityString(R.plurals.unlocks, day.unlocks, day.unlocks);
-                        countText.setText(getString(R.string.summary_detail, UsageCalculator.formatDuration(day.totalMs), UsageCalculator.formatDuration(day.outsideAppsMs()), unlocks, appsUsed));
+                        countText.setText(getString(R.string.summary_detail, unlocks, appsUsed));
                         renderDailyPeriods(day);
                         emptyText.setText(R.string.no_usage);
                         long max = day.apps.isEmpty() ? 0 : day.apps.get(0).timeMs;
@@ -808,14 +807,10 @@ public class MainActivity extends Activity {
         previewDot = previewRoot.findViewById(R.id.w_dot);
         previewIcUnlock = previewRoot.findViewById(R.id.w_ic_unlock);
         previewPillUnlocks = previewRoot.findViewById(R.id.w_pill_unlocks);
-        previewBar = previewRoot.findViewById(R.id.w_bar);
         previewTitle = previewRoot.findViewById(R.id.w_title);
         previewTotal = previewRoot.findViewById(R.id.w_total);
         previewUnlocks = previewRoot.findViewById(R.id.w_unlocks);
-        previewAppsLabel = previewRoot.findViewById(R.id.w_apps_label);
-        previewApps = previewRoot.findViewById(R.id.w_apps);
-        previewOutsideLabel = previewRoot.findViewById(R.id.w_outside_label);
-        previewOutside = previewRoot.findViewById(R.id.w_outside);
+        previewUnlocksLabel = previewRoot.findViewById(R.id.w_unlocks_label);
 
         settingsOpacitySeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -1115,30 +1110,20 @@ public class MainActivity extends Activity {
         previewPillUnlocks.setColorFilter(getColor(R.color.widget_pill));
 
         long totalMs = lastSampleDay != null ? lastSampleDay.screenOnMs : 2 * 3600_000L + 15 * 60_000L;
-        long appsMs = lastSampleDay != null ? lastSampleDay.totalMs : 1 * 3600_000L + 45 * 60_000L;
-        long outsideMs = lastSampleDay != null ? lastSampleDay.outsideAppsMs() : 30 * 60_000L;
         int unlocks = lastSampleDay != null ? lastSampleDay.unlocks : 18;
 
         previewTotal.setText(UsageCalculator.formatDuration(totalMs));
         previewUnlocks.setText(String.valueOf(unlocks));
-        previewApps.setText(UsageCalculator.formatDuration(appsMs));
-        previewOutside.setText(UsageCalculator.formatDuration(outsideMs));
 
-        int share = totalMs > 0 ? (int) (appsMs * 1000 / totalMs) : 650;
-        previewBar.setProgress(share);
-
-        TextView[] primaries = { previewTotal, previewUnlocks, previewApps, previewOutside };
+        TextView[] primaries = { previewTotal, previewUnlocks };
         for (TextView tv : primaries) { tv.setTextColor(primary); tv.setTypeface(tf); }
-        TextView[] secondaries = { previewTitle, previewAppsLabel, previewOutsideLabel };
+        TextView[] secondaries = { previewTitle, previewUnlocksLabel };
         for (TextView tv : secondaries) { tv.setTextColor(secondary); tv.setTypeface(tf); }
 
         previewTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-        previewTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 27f * s);
-        previewUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
-        previewAppsLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-        previewApps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * s);
-        previewOutsideLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-        previewOutside.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * s);
+        previewTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * s);
+        previewUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s);
+        previewUnlocksLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
 
         if (updateRemote) {
             new Thread(new Runnable() {

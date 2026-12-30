@@ -4,7 +4,7 @@
     <string name="widget_small_name">Temps d\'écran (Petit 2×1)</string>
     <string name="widget_medium_name">Temps d\'écran (Moyen 2×2)</string>
     <string name="widget_large_name">Temps d\'écran (Grand 4×2)</string>
-    <string name="widget_description">Temps d\'écran en temps réel, hors apps et déverrouillages</string>
+    <string name="widget_description">Temps d\'écran en temps réel et déverrouillages</string>
     <string name="widget_title">TEMPS D\'ÉCRAN</string>
     <string name="widget_title_today">TEMPS D\'ÉCRAN AUJOURD\'HUI</string>
     <string name="widget_need_permission">Touchez pour autoriser l\'accès</string>
@@ -16,7 +16,7 @@
     <string name="prev_day">Jour précédent</string>
     <string name="next_day">Jour suivant</string>
     <string name="total_label">Temps d\'écran</string>
-    <string name="summary_detail">En apps : %1$s · Hors app : %2$s\n%3$s · %4$s</string>
+    <string name="summary_detail">%1$s · %2$s</string>
     <string name="loading">Chargement…</string>
     <string name="no_usage">Aucune app utilisée ce jour-là.</string>
     <string name="permission_title">Autorisation requise</string>
@@ -55,7 +55,7 @@
     <string name="widget_pin_btn">Ajouter à l\'écran d\'accueil</string>
     <string name="widget_pin_unsupported">Votre lanceur ne permet pas l\'ajout automatique. Appuyez longuement sur l\'accueil &gt; Widgets &gt; Daily Usage.</string>
     <string name="onboarding_welcome_title">Bienvenue sur Daily Usage</string>
-    <string name="onboarding_welcome_desc">Suivez votre temps d\'écran en temps réel, le temps hors apps, les déverrouillages et vos graphiques — tout reste sur votre appareil.\n\nPour commencer, autorisez l\'accès aux données d\'utilisation.</string>
+    <string name="onboarding_welcome_desc">Suivez votre temps d\'écran en temps réel, les déverrouillages et vos graphiques — tout reste sur votre appareil.\n\nPour commencer, autorisez l\'accès aux données d\'utilisation.</string>
     <string name="onboarding_widget_title">Ajouter le widget à l\'accueil</string>
     <string name="onboarding_widget_desc">Choisissez une taille pour placer le widget sur votre écran d\'accueil. Vous pourrez le personnaliser dans Réglages.</string>
     <string name="onboarding_skip">Passer</string>
@@ -66,7 +66,7 @@
     <string name="periods_short">Nuit,Matin,Après-m.,Soir</string>
     <string name="unlocks_short">dév.</string>
     <string name="about_developed_by">Développé par Eike Miranda</string>
-    <string name="about_description">Suivez votre temps d\'écran quotidien, le temps hors apps, les déverrouillages et la tendance hebdomadaire avec graphiques et widgets.</string>
+    <string name="about_description">Suivez votre temps d\'écran quotidien, les déverrouillages et la tendance hebdomadaire avec graphiques et widgets.</string>
     <string name="about_privacy">Toutes les données restent sur votre appareil. Internet est uniquement utilisé pour vérifier les mises à jour sur GitHub.</string>
     <string name="about_repo_btn">Voir sur GitHub</string>
     <string name="about_support_title">☕ Offrez-moi un café</string>

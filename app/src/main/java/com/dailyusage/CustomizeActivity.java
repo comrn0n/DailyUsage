@@ -25,8 +25,7 @@ public class CustomizeActivity extends Activity {
 
     // Views do preview
     private ImageView pBg, pDot, pIcUnlock, pPillUnlocks;
-    private ProgressBar pBar;
-    private TextView pTitle, pTotal, pUnlocks, pAppsLabel, pApps, pOutsideLabel, pOutside;
+    private TextView pTitle, pTotal, pUnlocks, pUnlocksLabel;
 
     private UsageCalculator.DayUsage sampleDay;
 
@@ -48,14 +47,10 @@ public class CustomizeActivity extends Activity {
         pDot = findViewById(R.id.w_dot);
         pIcUnlock = findViewById(R.id.w_ic_unlock);
         pPillUnlocks = findViewById(R.id.w_pill_unlocks);
-        pBar = findViewById(R.id.w_bar);
         pTitle = findViewById(R.id.w_title);
         pTotal = findViewById(R.id.w_total);
         pUnlocks = findViewById(R.id.w_unlocks);
-        pAppsLabel = findViewById(R.id.w_apps_label);
-        pApps = findViewById(R.id.w_apps);
-        pOutsideLabel = findViewById(R.id.w_outside_label);
-        pOutside = findViewById(R.id.w_outside);
+        pUnlocksLabel = findViewById(R.id.w_unlocks_label);
 
         opacitySeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -154,30 +149,20 @@ public class CustomizeActivity extends Activity {
         pPillUnlocks.setColorFilter(getColor(R.color.widget_pill));
 
         long totalMs = sampleDay != null ? sampleDay.screenOnMs : 2 * 3600_000L + 15 * 60_000L;
-        long appsMs = sampleDay != null ? sampleDay.totalMs : 1 * 3600_000L + 45 * 60_000L;
-        long outsideMs = sampleDay != null ? sampleDay.outsideAppsMs() : 30 * 60_000L;
         int unlocks = sampleDay != null ? sampleDay.unlocks : 18;
 
         pTotal.setText(UsageCalculator.formatDuration(totalMs));
         pUnlocks.setText(String.valueOf(unlocks));
-        pApps.setText(UsageCalculator.formatDuration(appsMs));
-        pOutside.setText(UsageCalculator.formatDuration(outsideMs));
 
-        int share = totalMs > 0 ? (int) (appsMs * 1000 / totalMs) : 650;
-        pBar.setProgress(share);
-
-        TextView[] primaries = { pTotal, pUnlocks, pApps, pOutside };
+        TextView[] primaries = { pTotal, pUnlocks };
         for (TextView tv : primaries) { tv.setTextColor(primary); tv.setTypeface(tf); }
-        TextView[] secondaries = { pTitle, pAppsLabel, pOutsideLabel };
+        TextView[] secondaries = { pTitle, pUnlocksLabel };
         for (TextView tv : secondaries) { tv.setTextColor(secondary); tv.setTypeface(tf); }
 
         pTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-        pTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 27f * s);
-        pUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
-        pAppsLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-        pApps.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * s);
-        pOutsideLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f * s);
-        pOutside.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * s);
+        pTotal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f * s);
+        pUnlocks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f * s);
+        pUnlocksLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f * s);
 
         if (updateRemote) {
             new Thread(new Runnable() {

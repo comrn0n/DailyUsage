@@ -4,7 +4,7 @@
     <string name="widget_small_name">Tiempo de pantalla (Pequeño 2×1)</string>
     <string name="widget_medium_name">Tiempo de pantalla (Mediano 2×2)</string>
     <string name="widget_large_name">Tiempo de pantalla (Grande 4×2)</string>
-    <string name="widget_description">Tiempo de pantalla en tiempo real, sin apps y desbloqueos</string>
+    <string name="widget_description">Tiempo de pantalla en tiempo real y desbloqueos</string>
     <string name="widget_title">TIEMPO DE PANTALLA</string>
     <string name="widget_title_today">TIEMPO DE PANTALLA HOY</string>
     <string name="widget_need_permission">Toca para permitir el acceso de uso</string>
@@ -16,7 +16,7 @@
     <string name="prev_day">Día anterior</string>
     <string name="next_day">Día siguiente</string>
     <string name="total_label">Tiempo de pantalla</string>
-    <string name="summary_detail">En apps: %1$s · Sin app: %2$s\n%3$s · %4$s</string>
+    <string name="summary_detail">%1$s · %2$s</string>
     <string name="loading">Cargando…</string>
     <string name="no_usage">Ninguna app usada este día.</string>
     <string name="permission_title">Permiso necesario</string>
@@ -55,7 +55,7 @@
     <string name="widget_pin_btn">Añadir a la pantalla de inicio</string>
     <string name="widget_pin_unsupported">Tu launcher no admite fijar widgets automáticamente. Mantén pulsada la pantalla de inicio &gt; Widgets &gt; Daily Usage.</string>
     <string name="onboarding_welcome_title">Bienvenido a Daily Usage</string>
-    <string name="onboarding_welcome_desc">Controla tu tiempo de pantalla en tiempo real, tiempo fuera de apps, desbloqueos y gráficos semanales — todo guardado en tu dispositivo.\n\nPara empezar, activa el permiso \"Acceso de uso\".</string>
+    <string name="onboarding_welcome_desc">Controla tu tiempo de pantalla en tiempo real, desbloqueos y gráficos semanales — todo guardado en tu dispositivo.\n\nPara empezar, activa el permiso \"Acceso de uso\".</string>
     <string name="onboarding_widget_title">Coloca el widget en tu inicio</string>
     <string name="onboarding_widget_desc">Elige un tamaño para colocar el widget en tu pantalla de inicio. Puedes personalizar estilo y opacidad en Ajustes.</string>
     <string name="onboarding_skip">Omitir</string>
@@ -66,7 +66,7 @@
     <string name="periods_short">Madrug.,Mañana,Tarde,Noche</string>
     <string name="unlocks_short">desbl.</string>
     <string name="about_developed_by">Desarrollado por Eike Miranda</string>
-    <string name="about_description">Controla tu tiempo de pantalla diario, tiempo fuera de apps, desbloqueos y evolución semanal con gráficos y widgets.</string>
+    <string name="about_description">Controla tu tiempo de pantalla diario, desbloqueos y evolución semanal con gráficos y widgets.</string>
     <string name="about_privacy">Todos los datos se guardan solo en tu dispositivo. Internet se usa únicamente para buscar actualizaciones en GitHub.</string>
     <string name="about_repo_btn">Ver en GitHub</string>
     <string name="about_support_title">☕ Invítame un café</string>
