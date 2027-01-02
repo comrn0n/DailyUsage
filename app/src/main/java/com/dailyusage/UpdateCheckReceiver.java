@@ -78,6 +78,7 @@ public class UpdateCheckReceiver extends BroadcastReceiver {
     }
 
     static void checkAndNotify(Context ctx) {
+        UsageCalculator.syncRecentHistory(ctx);
         if (!AppPrefs.isUpdateNotifEnabled(ctx)) return;
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         prefs.edit().putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()).apply();

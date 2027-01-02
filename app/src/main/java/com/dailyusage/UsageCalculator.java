@@ -252,11 +252,16 @@ public final class UsageCalculator {
         long firstScreenInteractive = 0;
         boolean crossedMidnight = false;
         boolean hasMidnightCarryOver = false;
-        long carryOverClosedAt = -1;
-        long carryOverScreenMs = 0;
+        long lastClosedAt = -1;
+        long lastClosedStart = 0;
+        long lastClosedDur = 0;
+        long lastClosedGapBefore = 0;
+        String lastClosedPkg = null;
+        long lastClosedAppDur = 0;
         long carryOverStart = 0;
         String carryOverPkg = null;
         long carryOverAppMs = 0;
+        boolean sessionHadActivity = false;
         long[] periodBounds = buildPeriodBounds(dayStart);
 
         UsageEvents.Event e = new UsageEvents.Event();
@@ -327,26 +332,27 @@ public final class UsageCalculator {
             }
 
             if (type == DEVICE_STARTUP) {
-                // Se o aparelho acabou de ligar e havia uma sessão herdada da meia-noite fechada
-                // durante o boot (ex.: bateria acabou perto da meia-noite), desfaz esse tempo falso.
+                // Se o aparelho reiniciou após um período silencioso (>5 min sem eventos, ex.: bateria
+                // acabou) e o boot gerou KEYGUARD_SHOWN/SCREEN_NON_INTERACTIVE instantes antes de
+                // DEVICE_STARTUP, desfaz esse intervalo falso em qualquer hora do dia.
                 if (hasMidnightCarryOver) {
                     hasMidnightCarryOver = false;
-                } else if (carryOverClosedAt >= 0 && (t - carryOverClosedAt) <= 2 * 60_000L) {
-                    screenOnMs = Math.max(0, screenOnMs - carryOverScreenMs);
-                    if (carryOverPkg != null && carryOverAppMs > 0) {
-                        Long cur = totals.get(carryOverPkg);
+                } else if (lastClosedAt >= 0 && (t - lastClosedAt) <= 2 * 60_000L && lastClosedGapBefore > 5 * 60_000L) {
+                    screenOnMs = Math.max(0, screenOnMs - lastClosedDur);
+                    if (lastClosedPkg != null && lastClosedAppDur > 0) {
+                        Long cur = totals.get(lastClosedPkg);
                         if (cur != null) {
-                            long rem = cur - carryOverAppMs;
-                            if (rem <= 0) totals.remove(carryOverPkg);
-                            else totals.put(carryOverPkg, rem);
+                            long rem = cur - lastClosedAppDur;
+                            if (rem <= 0) totals.remove(lastClosedPkg);
+                            else totals.put(lastClosedPkg, rem);
                         }
                     }
-                    subtractPeriodDuration(result.periodMs, periodBounds, carryOverStart, carryOverClosedAt);
-                    carryOverClosedAt = -1;
+                    subtractPeriodDuration(result.periodMs, periodBounds, lastClosedStart, lastClosedAt);
+                    lastClosedAt = -1;
                 }
                 // Reinício do aparelho/container: fecha qualquer sessão anterior no último evento real.
                 if (activePkg != null) {
-                    add(totals, activePkg, lastEventTime - activeStart);
+                    add(totals, activePkg, Math.max(0, lastEventTime - activeStart));
                     activePkg = null;
                     activeClass = null;
                 }
@@ -358,6 +364,7 @@ public final class UsageCalculator {
                 }
                 screenOn = true;
                 unlocked = !hasLockScreen;
+                sessionHadActivity = false;
                 if (unlocked) usageStart = t;
                 if (screenOnCount == 0) screenOnCount = 1;
                 screenOffSeen = true;
@@ -383,6 +390,7 @@ public final class UsageCalculator {
                 if (!screenOn) screenOn = true;
                 if (!unlocked) unlocked = true;
                 if (usageStart < 0) usageStart = t;
+                sessionHadActivity = true;
                 seen.add(pkg);
             } else if (type == ACTIVITY_PAUSED || type == ACTIVITY_STOPPED || type == ACTIVITY_DESTROYED) {
                 String cls = String.valueOf(e.getClassName());
@@ -404,13 +412,16 @@ public final class UsageCalculator {
                 if ((!hasLockScreen || unlocked) && usageStart < 0) {
                     unlocked = true;
                     usageStart = t;
+                    sessionHadActivity = false;
                 }
             } else if (type == SCREEN_NON_INTERACTIVE || type == DEVICE_SHUTDOWN) {
+                long appDur = 0;
+                String closedPkg = activePkg;
                 if (activePkg != null) {
-                    long appDur = t - activeStart;
+                    appDur = Math.max(0, t - activeStart);
                     add(totals, activePkg, appDur);
                     if (hasMidnightCarryOver && activePkg.equals(carryOverPkg)) {
-                        carryOverAppMs += Math.max(0, appDur);
+                        carryOverAppMs += appDur;
                     }
                     activePkg = null;
                     activeClass = null;
@@ -419,24 +430,34 @@ public final class UsageCalculator {
                 if (usageStart >= 0) {
                     long segEnd = Math.max(usageStart, t);
                     long dur = segEnd - usageStart;
-                    screenOnMs += dur;
-                    addPeriodDuration(result.periodMs, periodBounds, usageStart, segEnd);
-                    if (hasMidnightCarryOver) {
-                        hasMidnightCarryOver = false;
-                        carryOverClosedAt = segEnd;
-                        carryOverScreenMs = dur;
+                    // Sem tela de bloqueio, ignora acendimentos breves (<15s) sem abertura de app (ex.: notificação).
+                    boolean ignoreBriefWake = !hasLockScreen && !sessionHadActivity && dur < 15_000L;
+                    if (ignoreBriefWake) {
+                        if (screenOnCount > 0) screenOnCount--;
+                    } else {
+                        screenOnMs += dur;
+                        addPeriodDuration(result.periodMs, periodBounds, usageStart, segEnd);
+                        lastClosedAt = segEnd;
+                        lastClosedStart = hasMidnightCarryOver ? carryOverStart : usageStart;
+                        lastClosedDur = dur;
+                        lastClosedGapBefore = Math.max(0, segEnd - lastEventTime);
+                        lastClosedPkg = hasMidnightCarryOver ? carryOverPkg : closedPkg;
+                        lastClosedAppDur = hasMidnightCarryOver ? carryOverAppMs : appDur;
                     }
+                    hasMidnightCarryOver = false;
                     usageStart = -1;
                 }
                 screenOn = false;
                 if (type == DEVICE_SHUTDOWN && hasLockScreen) unlocked = false;
             } else if (type == KEYGUARD_SHOWN) {
                 hasLockScreen = true;
+                long appDur = 0;
+                String closedPkg = activePkg;
                 if (activePkg != null) {
-                    long appDur = t - activeStart;
+                    appDur = Math.max(0, t - activeStart);
                     add(totals, activePkg, appDur);
                     if (hasMidnightCarryOver && activePkg.equals(carryOverPkg)) {
-                        carryOverAppMs += Math.max(0, appDur);
+                        carryOverAppMs += appDur;
                     }
                     activePkg = null;
                     activeClass = null;
@@ -446,11 +467,13 @@ public final class UsageCalculator {
                     long dur = segEnd - usageStart;
                     screenOnMs += dur;
                     addPeriodDuration(result.periodMs, periodBounds, usageStart, segEnd);
-                    if (hasMidnightCarryOver) {
-                        hasMidnightCarryOver = false;
-                        carryOverClosedAt = segEnd;
-                        carryOverScreenMs = dur;
-                    }
+                    lastClosedAt = segEnd;
+                    lastClosedStart = hasMidnightCarryOver ? carryOverStart : usageStart;
+                    lastClosedDur = dur;
+                    lastClosedGapBefore = Math.max(0, segEnd - lastEventTime);
+                    lastClosedPkg = hasMidnightCarryOver ? carryOverPkg : closedPkg;
+                    lastClosedAppDur = hasMidnightCarryOver ? carryOverAppMs : appDur;
+                    hasMidnightCarryOver = false;
                     usageStart = -1;
                 }
                 unlocked = false;
@@ -459,11 +482,14 @@ public final class UsageCalculator {
                 hasLockScreen = true;
                 unlocked = true;
                 screenOn = true;
-                if (usageStart < 0) usageStart = t;
+                if (usageStart < 0) {
+                    usageStart = t;
+                    sessionHadActivity = false;
+                }
                 if (firstKeyguardUnlock == 0) firstKeyguardUnlock = t;
                 keyguardHidden++;
             }
-            lastEventTime = t;
+            if (t > lastEventTime) lastEventTime = t;
         }
 
         if (!crossedMidnight) {
@@ -542,6 +568,17 @@ public final class UsageCalculator {
             bounds[i] = c.getTimeInMillis();
         }
         return bounds;
+    }
+
+    /** Salva localmente os últimos dias encerrados caso ainda não estejam no histórico (útil mesmo sem widget ativo). */
+    public static void syncRecentHistory(Context ctx) {
+        if (!hasPermission(ctx)) return;
+        for (int off = -1; off >= -7; off--) {
+            long start = startOfDay(off);
+            if (UsageHistory.loadDay(ctx, start) == null) {
+                computeDay(ctx, off, false);
+            }
+        }
     }
 
     private static void addPeriodDuration(long[] periodMs, long[] bounds, long segStart, long segEnd) {
